@@ -858,23 +858,26 @@ export default function App() {
               <button onClick={() => setMobileMenuOpen(true)} className="text-[#0E0E0E] hover:text-accent transition-colors" aria-label="Open Navigation Menu">
                 <Menu className="w-6 h-6 md:w-7 md:h-7" />
               </button>
-              <button onClick={() => handleNavigate("home")} className="flex items-center gap-2.5 md:gap-3 text-left">
+              <button onClick={() => handleNavigate("home")} className="flex items-center gap-2.5 md:gap-3 text-left cursor-pointer">
                 <img
-                  src="/pof-logo.png"
-                  onError={(e) => { (e.currentTarget as HTMLImageElement).src = "/logo.jpg"; }}
-                  alt="Planet of Films"
-                  className={`rounded-full object-cover border border-[#DDD9D0] transition-all duration-300 ${
+                  src="/icons/logo.png"
+                  onError={(e) => { (e.currentTarget as HTMLImageElement).src = "/pof-logo.png"; }}
+                  alt="Planet of Films Logo"
+                  className={`rounded-full object-cover border border-[#DDD9D0] transition-all duration-300 flex-shrink-0 ${
                     scrolled ? "w-8 h-8 md:w-10 md:h-10" : "w-10 h-10 md:w-14 md:h-14"
                   }`}
                 />
-                <div>
-                  <h1 className={`masthead-title notranslate font-display text-[#0E0E0E] transition-all duration-300 ${
-                    scrolled ? "text-xl md:text-3xl" : "text-2xl md:text-5xl"
-                  }`}>
-                    Planet of Films
-                  </h1>
+                <div className="flex flex-col items-start">
+                  <h1 className="sr-only">Planet of Films</h1>
+                  <img
+                    src="/icons/header.jpeg"
+                    alt="Planet of Films"
+                    className={`w-auto object-contain mix-blend-multiply transition-all duration-300 ${
+                      scrolled ? "h-5 sm:h-6 md:h-7" : "h-6 sm:h-8 md:h-10"
+                    }`}
+                  />
                   {!scrolled && (
-                    <span className="kicker text-[9px] md:text-[10px] tracking-widest text-[#777] hidden sm:block uppercase">
+                    <span className="kicker text-[9px] md:text-[10px] tracking-widest text-[#777] hidden sm:block uppercase mt-0.5">
                       Global Cinema &amp; Festival Intelligence
                     </span>
                   )}
