@@ -22,7 +22,6 @@ import AdSlotBanner from "./components/AdSlotBanner";
 import WebStoryPlayerModal from "./components/WebStoryPlayerModal";
 
 import HomeView from "./components/HomeView";
-import InstallPrompt from "./components/InstallPrompt";
 import CookieBanner from "./components/CookieBanner";
 
 const FeaturesView = lazy(() => import("./components/FeaturesView"));
@@ -150,7 +149,12 @@ export default function App() {
     const handleScroll = () => {
       if (!ticking) {
         window.requestAnimationFrame(() => {
-          setScrolled(window.scrollY > 50);
+          const y = window.scrollY;
+          setScrolled((prev) => {
+            if (!prev && y > 140) return true;
+            if (prev && y < 30) return false;
+            return prev;
+          });
           ticking = false;
         });
         ticking = true;
@@ -761,7 +765,7 @@ export default function App() {
       {/* ═══════════════════════════════════════════
           MAGAZINE HEADER (FROZEN / STICKY AT TOP)
       ═══════════════════════════════════════════ */}
-      <header className="w-full flex flex-col bg-[#FAF8F5]/98 backdrop-blur-md sticky top-0 z-50 transition-all duration-300 border-b border-[#DDD9D0] shadow-sm">
+      <header className="w-full flex flex-col bg-[#FAF8F5]/98 backdrop-blur-md sticky top-0 z-50 transition-shadow duration-300 border-b border-[#DDD9D0] shadow-sm [overflow-anchor:none]">
         {/* Utility bar — hidden on mobile and collapses on scroll to stay compact */}
         <div className={`bg-[#0E0E0E] text-white transition-all duration-300 hidden md:block ${
           scrolled ? "max-h-0 opacity-0 overflow-hidden" : "max-h-12 opacity-100 py-1.5"
@@ -1100,24 +1104,6 @@ export default function App() {
                   </li>
                 ))}
               </ul>
-
-              <div className="mt-8 pt-6 border-t border-[#222]">
-                <h4 className="font-sans font-bold text-sm uppercase tracking-widest text-accent mb-2">
-                  Planet of Films App
-                </h4>
-                <p className="font-serif text-xs text-[#CCC] mb-3">
-                  Install our web app on your device for fast offline cinema reading and premiere alerts.
-                </p>
-                <button
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    window.dispatchEvent(new CustomEvent("pof-open-install"));
-                  }}
-                  className="w-full bg-[#1A1A1A] border border-accent text-accent hover:bg-accent hover:text-black font-sans text-xs font-bold px-4 py-2.5 transition flex items-center justify-center gap-2 uppercase tracking-wider"
-                >
-                  <Smartphone className="w-4 h-4" /> Install Mobile App
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -1679,8 +1665,6 @@ export default function App() {
       {activeWebStory && (
         <WebStoryPlayerModal story={activeWebStory} onClose={handleCloseWebStory} />
       )}
-      {/* Progressive Web App Install Prompt & Guidance */}
-      <InstallPrompt />
       {/* Cookie Consent & Privacy Preference Banner */}
       <CookieBanner onNavigate={handleNavigate} />
     </div>
