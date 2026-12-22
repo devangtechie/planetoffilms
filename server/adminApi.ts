@@ -26,6 +26,7 @@ import { sanitizeHtml } from "./sanitize.js";
 import { saveBase64Media, saveMediaChunk, listUploadedMedia, deleteUploadedMedia, readUploadedFileBuffer } from "./media.js";
 import { runSync, syncWebStoriesFromWp } from "../sync-wp.mjs";
 import { remoteDb } from "./remoteDb.js";
+import { mysqlDb } from "./mysql.js";
 import { searchEngine } from "./search.js";
 
 // In-memory or persisted admin credentials
@@ -1399,6 +1400,127 @@ export function registerAdminApiRoutes(router: Router, db: DatabaseService) {
       session.email
     );
     ctx.json({ success: true, ...res });
+  });
+
+  // One-click JSON -> MySQL migration (Studio/Admin only, idempotent, safe pof_* tables)
+  router.post("/api/admin/mysql/migrate", async (ctx: RequestContext) => {
+    const session = requireRole(ctx, ["admin"]);
+    if (!session) return;
+    if (!mysqlDb.isEnabled()) {
+      ctx.status(400).json({
+        success: false,
+        error: "MySQL is not configured on this server. Set DB_HOST, DB_NAME, DB_USER, DB_PASSWORD (or MYSQL_URL).",
+      });
+      return;
+    }
+
+    const schemaOk = await mysqlDb.ensureSchema();
+    if (!schemaOk) {
+      ctx.status(500).json({
+        success: false,
+        error: "Could not connect to MySQL or initialize pof_* tables. Check DB credentials in Hostinger.",
+      });
+      return;
+    }
+
+    const pool = mysqlDb.getPool()!;
+    const raw = db.getRawData();
+    const users = Array.from(adminUsers.values());
+
+    // 1. Users
+    for (const u of users) {
+      await pool.query(
+        `INSERT INTO pof_users (id, email, username, name, password_hash, role, author_id, active, hidden)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           username = VALUES(username),
+           name = VALUES(name),
+           role = VALUES(role),
+           password_hash = VALUES(password_hash),
+           author_id = VALUES(author_id),
+           active = VALUES(active),
+           hidden = VALUES(hidden)`,
+        [
+          u.id,
+          u.email.toLowerCase(),
+          u.username || null,
+          u.name || u.email.split("@")[0],
+          u.passwordHash,
+          u.role,
+          u.authorId || "auth_1",
+          u.active === false ? 0 : 1,
+          u.hidden ? 1 : 0,
+        ]
+      );
+    }
+    await mysqlDb.saveKv("cms_admin_users", users);
+
+    // 2. Dynamic CMS state first (fast, guarantees pages/settings/stories/OTT are safe immediately)
+    await mysqlDb.saveKv("cms_dynamic_state", {
+      webStories: raw.webStories || [],
+      polls: raw.polls || [],
+      comments: raw.comments || [],
+      homeConfig: raw.homeConfig || null,
+      adSlots: raw.adSlots || null,
+      categories: raw.categories || [],
+      authors: raw.authors || [],
+      calendar: raw.calendar || [],
+      ottListings: raw.ottListings || [],
+      pluginsConfig: raw.pluginsConfig || null,
+      menus: raw.menus || [],
+      homepageSections: raw.homepageSections || [],
+      festivalsAwards: raw.festivalsAwards || [],
+      postTemplates: raw.postTemplates || [],
+      deletedMedia: raw.deletedMedia || [],
+      sitemapState: raw.sitemapState || null,
+      subscribers: raw.subscribers || [],
+      subscriberMeta: raw.subscriberMeta || {},
+      auditLogs: (raw.auditLogs || []).slice(0, 250),
+    });
+    if (raw.analytics) await mysqlDb.saveKv("cms_analytics_state", raw.analytics);
+    if (Array.isArray(raw.redirects) && raw.redirects.length > 0) {
+      await mysqlDb.saveKv("cms_custom_redirects", raw.redirects);
+    }
+    await mysqlDb.saveKv("deleted_article_ids", []);
+
+    // 3. Articles (batched concurrency of 8 for fast completion on Hostinger)
+    const articles = raw.articles || [];
+    let artCount = 0;
+    const BATCH = 8;
+    for (let i = 0; i < articles.length; i += BATCH) {
+      const slice = articles.slice(i, i + BATCH);
+      await Promise.all(slice.map((art) => mysqlDb.upsertArticle(art)));
+      artCount += slice.length;
+    }
+
+    // 4. Calendar entries (batched concurrency of 8)
+    const calendar = raw.calendar || [];
+    let calCount = 0;
+    for (let i = 0; i < calendar.length; i += BATCH) {
+      const slice = calendar.slice(i, i + BATCH);
+      await Promise.all(slice.map((mov) => mysqlDb.upsertCalendarEntry(mov)));
+      calCount += slice.length;
+    }
+
+    const health = await mysqlDb.healthCheck();
+    db.addAuditLog(
+      "mysql_migrate",
+      "database",
+      `Migrated ${artCount} posts, ${calCount} movies, ${users.length} users, ${(raw.webStories || []).length} stories, ${(raw.ottListings || []).length} OTT into MySQL pof_* tables`,
+      session.email
+    );
+
+    ctx.json({
+      success: true,
+      engine: "mysql",
+      users: users.length,
+      posts: artCount,
+      movies: calCount,
+      webStories: (raw.webStories || []).length,
+      ottListings: (raw.ottListings || []).length,
+      redirects: (raw.redirects || []).length,
+      dbPostCount: health.postCount ?? artCount,
+    });
   });
 
   // ─── VIEWER COMMENTS MODERATION (Admin & Editor) ──────

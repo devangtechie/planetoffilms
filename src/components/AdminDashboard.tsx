@@ -39,7 +39,7 @@ import {
   fetchAdminHomeConfig, saveHomeConfig,
   fetchRedirects, createRedirect, deleteRedirect,
   fetchSystemStatus, triggerBackup, triggerWpSync,
-  fetchInfrastructureStatus, triggerElasticsearchReindex,
+  fetchInfrastructureStatus, triggerElasticsearchReindex, triggerMysqlMigration,
   fetchAdminSitemap, generateAdminSitemap, updateAdminSitemapSettings, AdminSitemapResponse,
 } from "../lib/api";
 import { DEFAULT_HOME_CONFIG, mergeHomeConfig } from "../lib/homeConfigDefaults";
@@ -215,12 +215,14 @@ export default function AdminDashboard({
   const [redTarget, setRedTarget] = useState("");
   const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null);
   const [infraStatus, setInfraStatus] = useState<{
-    postgres: { configured: boolean; connected: boolean; postCount?: number };
+    database?: { engine: string; configured: boolean; connected: boolean; postCount?: number };
+    postgres: { configured: boolean; connected: boolean; engine?: string; postCount?: number };
     elasticsearch: { configured: boolean; connected: boolean; index: string; docs?: number };
     mediaStorage: string;
   } | null>(null);
   const [isSyncingWp, setIsSyncingWp] = useState(false);
   const [isReindexingEs, setIsReindexingEs] = useState(false);
+  const [isMigratingMysql, setIsMigratingMysql] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
 
   const rawRole = String(currentUser?.role || "contributor").toLowerCase();
@@ -373,6 +375,23 @@ export default function AdminDashboard({
   const handleTriggerBackup = async () => {
     const updated = await triggerBackup();
     if (updated) setSystemStatus(updated);
+  };
+
+  const handleMysqlMigrate = async () => {
+    if (!window.confirm("Migrate all JSON data (articles, movies, users, stories, OTT, settings) into MySQL pof_* tables now?")) {
+      return;
+    }
+    setIsMigratingMysql(true);
+    setSyncMessage("Migrating data into MySQL pof_* tables... Please wait (~15–45s).");
+    const res = await triggerMysqlMigration();
+    setIsMigratingMysql(false);
+    setSyncMessage(
+      res.success
+        ? `MySQL migration complete! Posts: ${res.posts ?? 0}, Movies: ${res.movies ?? 0}, Stories: ${res.webStories ?? 0}, OTT: ${res.ottListings ?? 0}, Users: ${res.users ?? 0}.`
+        : `MySQL migration failed: ${res.error || "Unknown error"}`
+    );
+    const infra = await fetchInfrastructureStatus();
+    if (infra) setInfraStatus(infra);
   };
 
   const handleEsReindex = async () => {
@@ -3342,6 +3361,14 @@ export default function AdminDashboard({
                   </button>
                   <button
                     type="button"
+                    onClick={handleMysqlMigrate}
+                    disabled={isMigratingMysql}
+                    className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-medium cursor-pointer disabled:opacity-50"
+                  >
+                    {isMigratingMysql ? "Migrating MySQL..." : "Migrate JSON → MySQL"}
+                  </button>
+                  <button
+                    type="button"
                     onClick={handleEsReindex}
                     disabled={isReindexingEs}
                     className="px-3 py-1.5 bg-[#1D2327] hover:bg-black text-white text-xs font-medium cursor-pointer disabled:opacity-50"
@@ -3360,8 +3387,15 @@ export default function AdminDashboard({
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="bg-white border border-[#C3C4C7] p-4 space-y-1.5 text-xs">
-                  <div className="font-semibold text-[#1D2327] text-sm">PostgreSQL Database</div>
+                  <div className="font-semibold text-[#1D2327] text-sm">
+                    {infraStatus?.database?.engine === "mysql"
+                      ? "MySQL Database (pof_*)"
+                      : infraStatus?.database?.engine === "postgresql"
+                      ? "PostgreSQL Database"
+                      : "Database Engine"}
+                  </div>
                   <div>Status: <strong className={infraStatus?.postgres.connected ? "text-emerald-700" : "text-amber-700"}>{infraStatus?.postgres.connected ? "Connected" : infraStatus?.postgres.configured ? "Configured (Offline)" : "JSON Store Fallback"}</strong></div>
+                  <div>Engine: <strong className="uppercase">{infraStatus?.database?.engine || infraStatus?.postgres.engine || "json"}</strong></div>
                   <div>Indexed Posts: <strong>{infraStatus?.postgres.postCount ?? "-"}</strong></div>
                   <div>Media Storage: <strong>{infraStatus?.mediaStorage || "local"}</strong></div>
                 </div>

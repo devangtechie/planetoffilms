@@ -2453,6 +2453,10 @@ export class DatabaseService {
     };
   }
 
+  public getRawData(): DatabaseSchema {
+    return this.data;
+  }
+
   public getDeletedMediaSet(): Set<string> {
     return new Set(
       (this.data.deletedMedia || [])

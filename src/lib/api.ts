@@ -1213,7 +1213,8 @@ export async function fetchMediaLibrary(): Promise<Array<{ filename: string; url
 }
 
 export async function fetchInfrastructureStatus(): Promise<{
-  postgres: { configured: boolean; connected: boolean; postCount?: number };
+  database?: { engine: string; configured: boolean; connected: boolean; postCount?: number };
+  postgres: { configured: boolean; connected: boolean; engine?: string; postCount?: number };
   elasticsearch: { configured: boolean; connected: boolean; index: string; docs?: number };
   mediaStorage: string;
 } | null> {
@@ -1226,6 +1227,28 @@ export async function fetchInfrastructureStatus(): Promise<{
     return await res.json();
   } catch {
     return null;
+  }
+}
+
+export async function triggerMysqlMigration(): Promise<{
+  success: boolean;
+  error?: string;
+  posts?: number;
+  movies?: number;
+  users?: number;
+  webStories?: number;
+  ottListings?: number;
+  dbPostCount?: number;
+}> {
+  try {
+    const res = await fetch(`${API_BASE}/admin/mysql/migrate`, {
+      method: "POST",
+      headers: { "X-CSRF-Token": getCsrfToken() },
+      credentials: "include",
+    });
+    return await res.json();
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Migration request failed." };
   }
 }
 
