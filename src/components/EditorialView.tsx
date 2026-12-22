@@ -5,20 +5,13 @@ import React from "react";
 import { Article, Author } from "../types";
 import { formatDate, formatCategory } from "../lib/formatters";
 import { matchesWpCategoryFilter } from "../lib/wpCategories";
-import { PenTool, Users, ArrowRight } from "lucide-react";
+import { PenTool, ArrowRight } from "lucide-react";
 
 interface EditorialViewProps {
   articles: Article[];
   authors: Author[];
   onSelectArticle: (art: Article) => void;
   onNavigate: (page: string) => void;
-}
-
-function toAuthorSlug(name: string): string {
-  return (name || "desk")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
 }
 
 export default function EditorialView({
@@ -52,64 +45,6 @@ export default function EditorialView({
           Long-form critical essays, staff perspectives, and writer profiles from the Planet of Films editorial bureau.
         </p>
       </div>
-
-      {/* Editorial Authors Strip */}
-      {authors.length > 0 && (
-        <section className="bg-[#121216] border border-[#26262F] p-6 space-y-4">
-          <div className="flex items-center justify-between border-b border-[#26262F] pb-3">
-            <div className="flex items-center gap-2">
-              <Users className="w-5 h-5 text-accent" />
-              <h2 className="font-display font-bold text-2xl text-white">
-                Editorial Staff &amp; Contributing Writers
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate("about")}
-              className="kicker text-xs text-accent hover:text-white font-bold uppercase cursor-pointer"
-            >
-              About &amp; Team →
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {authors.map((auth) => {
-              const slug = toAuthorSlug(auth.name);
-              return (
-                <button
-                  key={auth.id}
-                  type="button"
-                  onClick={() => onNavigate(`author/${slug}`)}
-                  className="bg-[#1A1A20] border border-[#2B2B35] hover:border-accent p-4 text-left flex items-start gap-3 transition cursor-pointer group"
-                >
-                  {auth.avatar ? (
-                    <img
-                      src={auth.avatar}
-                      alt={auth.name}
-                      className="w-12 h-12 rounded-full object-cover border border-[#333] flex-shrink-0"
-                    />
-                  ) : (
-                    <div className="w-12 h-12 rounded-full bg-[#0E0E0E] text-accent flex items-center justify-center font-bold border border-accent/40 flex-shrink-0">
-                      {auth.name.charAt(0)}
-                    </div>
-                  )}
-                  <div className="min-w-0">
-                    <h3 className="font-display font-bold text-base text-white group-hover:text-accent transition truncate">
-                      {auth.name}
-                    </h3>
-                    <span className="text-[11px] kicker text-accent font-semibold block mb-1">
-                      {auth.role}
-                    </span>
-                    <p className="font-serif text-[11px] text-[#AAA] line-clamp-2">
-                      {auth.bio}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
 
       {/* Editorial Columns & Essays */}
       <section className="space-y-6">
