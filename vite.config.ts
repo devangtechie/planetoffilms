@@ -12,6 +12,8 @@ export default defineConfig(() => {
       },
     },
     build: {
+      sourcemap: false,
+      minify: 'esbuild' as const,
       chunkSizeWarningLimit: 650,
       rollupOptions: {
         output: {
@@ -21,6 +23,10 @@ export default defineConfig(() => {
           },
         },
       },
+    },
+    esbuild: {
+      drop: ['debugger'] as ('debugger' | 'console')[],
+      pure: ['console.log', 'console.debug', 'console.info'],
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

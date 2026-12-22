@@ -58,13 +58,48 @@ const COMPRESSIBLE_EXTS = new Set([
   ".html", ".js", ".mjs", ".css", ".json", ".svg", ".xml", ".txt"
 ]);
 
+const BLOCKED_EXTS = new Set([
+  ".map", ".cjs", ".ts", ".tsx", ".env", ".sql", ".log", ".bak", ".sh", ".yml", ".yaml", ".md"
+]);
+
+const BLOCKED_BASENAMES = new Set([
+  "server.cjs",
+  "server.js",
+  "database-db.new.json",
+  "admin-users.json",
+  "redirects.json",
+  "package.json",
+  "package-lock.json",
+  "tsconfig.json",
+  "vite.config.ts",
+  "ecosystem.config.cjs",
+]);
+
+function isBlockedStaticPath(cleanPath: string): boolean {
+  const normalized = cleanPath.replace(/\\/g, "/").toLowerCase();
+  const base = path.basename(normalized);
+  if (BLOCKED_BASENAMES.has(base)) return true;
+  if (base.startsWith(".") && !normalized.startsWith("/.well-known/")) return true;
+  if (normalized.includes("/.git") || normalized.includes("/.env")) return true;
+  const ext = path.extname(base);
+  if (BLOCKED_EXTS.has(ext)) return true;
+  return false;
+}
+
 export async function serveStaticFile(
   req: http.IncomingMessage,
   res: http.ServerResponse,
   baseDirs: string[],
   urlPathname: string
 ): Promise<boolean> {
-  const cleanPath = path.normalize(decodeURIComponent(urlPathname)).replace(/^(\.\.[\/\\])+/, "");
+  let decoded = urlPathname;
+  try {
+    decoded = decodeURIComponent(urlPathname);
+  } catch {
+    return false;
+  }
+  const cleanPath = path.normalize(decoded).replace(/^(\.\.[\/\\])+/, "");
+  if (isBlockedStaticPath(cleanPath)) return false;
 
   for (const base of baseDirs) {
     let filePath = path.join(base, cleanPath);
