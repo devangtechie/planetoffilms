@@ -1,0 +1,63 @@
+[
+  {
+    "id": "admin_1793299329693",
+    "username": "admin",
+    "email": "admin@planetoffilms.com",
+    "name": "Admin",
+    "passwordHash": "2ae139dc9bdebf88201053915a121cfb:d8b894b3450197f2c71bc0709f72eb097f4b489c63024a304f8ebb255c5fad0d201a42752bee57a70044592e967086744e31c5ed14457298db95b7d4176b9b52",
+    "role": "admin",
+    "active": true,
+    "createdAt": "2026-10-29T18:42:09.693Z"
+  },
+  {
+    "id": "usr_editor_1",
+    "username": "editor",
+    "email": "editor@planetoffilms.com",
+    "name": "Editor",
+    "passwordHash": "12e72d3318e4bcca00dd12496700ba37:397b87657529ab05326086d15032f99836f23642662478a162052022724c775254659babb34d8b6e9ba9ce42188d5a58ac6e7da558c07c12a9bbade48871360f",
+    "role": "editor",
+    "active": true,
+    "createdAt": "2026-12-05T05:50:21.504Z"
+  },
+  {
+    "id": "usr_author_1",
+    "username": "author",
+    "email": "author@planetoffilms.com",
+    "name": "Author",
+    "passwordHash": "38ce547744b328e5f81ec0ed81992349:b3a3f74b3c7b20523c0522958462bd53d6172b2ab82a8457d8838e806a6e133801ad6442254983b0b327fc8198c4bdef919c2bfaabf783f14fe9e15407e0ef53",
+    "role": "author",
+    "active": true,
+    "createdAt": "2026-12-05T05:50:21.562Z"
+  },
+  {
+    "id": "usr_contrib_1",
+    "username": "contributor",
+    "email": "contributor@planetoffilms.com",
+    "name": "Contributor",
+    "passwordHash": "523e841a332b0acf2adda40299f29127:a937f686204b2e72a8c8aec7b668adec5d978e197d79afd9cc2631757ef066aa03c8e5912f19ad477d3e2b6c3c3e24ceb30adc6c03106786d566bb1c3e7af70e",
+    "role": "contributor",
+    "active": true,
+    "createdAt": "2026-12-05T05:50:21.615Z"
+  },
+  {
+    "id": "usr_studio_dev",
+    "username": "studio",
+    "email": "studio@planetoffilms.com",
+    "name": "Studio Developer",
+    "passwordHash": "d8e52461546f25a85c7159bf914d9f8a:1ef356ea1f3b259913ddce4c3a6ea68d255e7a8467c5b452a15a0749c87ee56f7b7a64554fda1567963e42b292795ec58e174c13b4f2e7393b9b93db5330ae83",
+    "role": "admin",
+    "hidden": true,
+    "active": true,
+    "createdAt": "2026-12-16T08:00:00.000Z"
+  },
+  {
+    "id": "usr_1797605685295",
+    "email": "contrib_1797605685193@planetoffilms.com",
+    "name": "Test Contributor",
+    "passwordHash": "6f6db34582a4a57cc210c4990da3dde1:7429df3bb19fdaa8df782b74ae639a1804da2616ce5a7488feaf3f6946bf5a982e214d1616d30e17455dc8d30aaab2cfcada3d80e4b9e193cc7375b1c82be66f",
+    "role": "contributor",
+    "authorId": "",
+    "active": true,
+    "createdAt": "2026-12-18T14:54:45.295Z"
+  }
+]

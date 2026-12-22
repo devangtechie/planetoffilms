@@ -1,0 +1,95 @@
+{
+  "id": "/",
+  "name": "Planet of Films - Cinema Intelligence",
+  "short_name": "PlanetOfFilms",
+  "description": "Global cinema journalism, box office trade analytics, festival coverage, and movie release calendar.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0E0E0E",
+  "theme_color": "#0E0E0E",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": [
+    "entertainment",
+    "news",
+    "movies"
+  ],
+  "icons": [
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Movie Calendar",
+      "short_name": "Calendar",
+      "description": "Browse upcoming cinema release dates worldwide",
+      "url": "/movie-calendar",
+      "icons": [
+        {
+          "src": "/icons/icon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "What to Watch (OTT)",
+      "short_name": "OTT",
+      "description": "Discover streaming movies on Netflix, Prime, MUBI",
+      "url": "/what-to-watch",
+      "icons": [
+        {
+          "src": "/icons/icon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Box Office & Trade",
+      "short_name": "Trade",
+      "description": "Weekly box office tracking and financial performance",
+      "url": "/trade",
+      "icons": [
+        {
+          "src": "/icons/icon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Festivals & Awards",
+      "short_name": "Awards",
+      "description": "Cannes, Venice, Busan, and Oscar race tracking",
+      "url": "/festivals-awards",
+      "icons": [
+        {
+          "src": "/icons/icon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

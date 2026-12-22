@@ -1,0 +1,68 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pof_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: planetoffilms
+      POSTGRES_USER: pof_admin
+      POSTGRES_PASSWORD: pof_strong_password_change_me
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pof_admin -d planetoffilms"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0
+    container_name: pof_elasticsearch
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200 >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build: .
+    container_name: pof_cms_server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      HOST: "0.0.0.0"
+      NODE_ENV: "production"
+      BASE_URL: "https://planetoffilms.com"
+      DATABASE_URL: "postgres://pof_admin:pof_strong_password_change_me@postgres:5432/planetoffilms"
+      ELASTICSEARCH_URL: "http://elasticsearch:9200"
+      ELASTICSEARCH_INDEX: "pof_posts"
+      SESSION_SECRET: "${SESSION_SECRET:-change-this-to-a-64-char-random-secret-before-production}"
+      CSRF_SECRET: "${CSRF_SECRET:-change-this-csrf-secret-before-production}"
+    volumes:
+      - ./uploads:/app/uploads
+      - ./backups:/app/backups
+      - ./database-db.new.json:/app/database-db.new.json
+      - ./admin-users.json:/app/admin-users.json
+
+volumes:
+  pgdata:
+  esdata:

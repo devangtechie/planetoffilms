@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <sitemap>
+    <loc>https://planetoffilms.com/sitemap.xml</loc>
+    <lastmod>2026-12-22T06:30:22.241Z</lastmod>
+  </sitemap>
+  <sitemap>
+    <loc>https://planetoffilms.com/post-sitemap.xml</loc>
+    <lastmod>2026-12-22T06:30:22.241Z</lastmod>
+  </sitemap>
+  <sitemap>
+    <loc>https://planetoffilms.com/news-sitemap.xml</loc>
+    <lastmod>2026-12-22T06:30:22.241Z</lastmod>
+  </sitemap>
+  <sitemap>
+    <loc>https://planetoffilms.com/web-stories-sitemap.xml</loc>
+    <lastmod>2026-12-22T06:30:22.241Z</lastmod>
+  </sitemap>
+</sitemapindex>

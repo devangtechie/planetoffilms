@@ -1,0 +1,8 @@
+{
+  "name": "Planet of Films",
+  "description": "Premium full-stack entertainment journalism, CMS, and trade editorial platform for Planet of Films.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

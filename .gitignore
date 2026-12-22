@@ -1,0 +1,14 @@
+node_modules
+dist
+.vercel
+backups
+uploads
+*.log
+.env
+.env.*
+!.env.example
+wp-data.json
+clean-data.json
+transform-warnings.txt
+image-urls.txt
+image-download-report.json

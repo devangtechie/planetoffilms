@@ -1,0 +1,446 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800;900&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&family=Oswald:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans:    "Plus Jakarta Sans", "Oswald", -apple-system, sans-serif;
+  --font-serif:   "Source Serif 4", Georgia, serif;
+  --font-display: "Cormorant Garamond", "Playfair Display", Georgia, serif;
+  --font-cinzel:  "Cinzel", Georgia, serif;
+}
+
+/* ─── Base ──────────────────────────────────── */
+html { font-size: 16px; scroll-behavior: smooth; }
+
+body {
+  background-color: #F9F7F4; /* warm off-white — magazine feel */
+  color: #0E0E0E;
+  overflow-x: clip;
+}
+
+/* ─── Scrollbar ──────────────────────────────── */
+::-webkit-scrollbar { width: 5px; background: #EDEBE6; }
+::-webkit-scrollbar-thumb { background: #0E0E0E; border-radius: 0; }
+::-webkit-scrollbar-thumb:hover { background: #C5A059; }
+
+/* ─── Animations ─────────────────────────────── */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeInLeft {
+  from { opacity: 0; transform: translateX(-18px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes filmReel {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+@keyframes pulseGlow {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.5; }
+}
+
+.animate-fade-in      { animation: fadeIn 0.8s ease-out forwards; }
+.animate-fade-in-left { animation: fadeInLeft 0.6s ease-out forwards; }
+.animate-delay-100    { animation-delay: 0.1s; opacity: 0; }
+.animate-delay-200    { animation-delay: 0.2s; opacity: 0; }
+.animate-delay-300    { animation-delay: 0.3s; opacity: 0; }
+
+/* ─── Google Web Stories Animations (Matching WordPress AMP Web Stories) ─── */
+@keyframes wsBgZoomReveal {
+  0%   { transform: scale(2.2) translate3d(0, 0, 0); }
+  100% { transform: scale(1) translate3d(0, 0, 0); }
+}
+@keyframes wsKenBurns {
+  0%   { transform: scale(1.35) translate3d(0, 0, 0); }
+  100% { transform: scale(1) translate3d(-1.5%, -1%, 0); }
+}
+@keyframes wsFadeIn {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes wsZoomIn {
+  0%   { opacity: 0; transform: scale(0.68); }
+  70%  { opacity: 1; transform: scale(1.04); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes wsFlyInBottom {
+  from { opacity: 0; transform: translate3d(0, 72px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes wsFlyInLeft {
+  from { opacity: 0; transform: translate3d(-85px, 0, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes wsPulseIn {
+  0%   { opacity: 0; transform: scale(0.75); }
+  55%  { opacity: 1; transform: scale(1.09); }
+  80%  { transform: scale(0.97); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes wsProgressFill {
+  from { width: 0%; }
+  to   { width: 100%; }
+}
+
+.ws-bg-zoom-reveal { animation: wsBgZoomReveal 2s cubic-bezier(.3, 0, .55, 1) forwards; will-change: transform; }
+.ws-ken-burns      { animation: wsKenBurns 5s cubic-bezier(.3, 0, .55, 1) forwards; will-change: transform; }
+.ws-fade-in        { animation: wsFadeIn 0.75s cubic-bezier(0.4, 0.4, 0, 1) both; }
+.ws-zoom-in        { animation: wsZoomIn 0.85s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.ws-fly-in-bottom  { animation: wsFlyInBottom 0.85s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.ws-fly-in-left    { animation: wsFlyInLeft 0.85s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.ws-pulse          { animation: wsPulseIn 0.95s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.ws-delay-1        { animation-delay: 0.35s; }
+.ws-delay-2        { animation-delay: 0.58s; }
+.ws-delay-3        { animation-delay: 0.8s; }
+.ws-progress-bar   { animation: wsProgressFill linear forwards; }
+
+/* ─── Image zoom ─────────────────────────────── */
+.hover-image-zoom { overflow: hidden; }
+.hover-image-zoom img { transition: transform 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+.group:hover .hover-image-zoom img { transform: scale(1.05); }
+
+/* ─── Headline hover ─────────────────────────── */
+.headline-hover       { transition: color 0.25s ease; }
+.group:hover .headline-hover      { color: #C5A059; }
+.group:hover .headline-hover-dark { color: #555; }
+
+/* ─── Accent — Prestige Cinema Gold & Warm Noir ─ */
+.text-accent   { color: #C5A059; }
+.bg-accent     { background-color: #C5A059; }
+.border-accent { border-color: #C5A059; }
+.hover\:text-accent:hover { color: #DFB76C; }
+.hover\:bg-accent:hover { background-color: #DFB76C; }
+.hover\:border-accent:hover { border-color: #DFB76C; }
+
+/* ─── Horizontal Scrollbar Hide ──────────────── */
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* ─── Warm off-white backgrounds ─────────────── */
+.bg-cream      { background-color: #F9F7F4; }
+.bg-cream-mid  { background-color: #F2EFE9; }
+.bg-cream-dark { background-color: #EAE6DE; }
+
+/* ─── Magazine typography borders ────────────── */
+.border-light    { border-bottom: 1px solid #DDD9D0; }
+.border-magazine { border: 1px solid #DDD9D0; }
+.border-heavy    { border-width: 4px; border-color: #0E0E0E; }
+
+/* ─── Magazine section rule ──────────────────── */
+.mag-rule {
+  display: block;
+  width: 3rem;
+  height: 1.5px;
+  background: #0E0E0E;
+  margin-top: 0.875rem;
+}
+.mag-rule-accent {
+  display: block;
+  width: 3rem;
+  height: 2px;
+  background: #C5A059;
+  margin-top: 0.875rem;
+}
+
+/* ─── Cinematic overlays ─────────────────────── */
+.cinematic-overlay {
+  background: linear-gradient(
+    to top,
+    rgba(10, 10, 10, 0.94) 0%,
+    rgba(10, 10, 10, 0.55) 45%,
+    rgba(10, 10, 10, 0.08) 100%
+  );
+}
+.cinematic-overlay-left {
+  background: linear-gradient(
+    to right,
+    rgba(10, 10, 10, 0.88) 0%,
+    rgba(10, 10, 10, 0.40) 60%,
+    transparent 100%
+  );
+}
+
+/* ─── Pull quote ─────────────────────────────── */
+.pull-quote {
+  font-family: "Playfair Display", serif;
+  font-style: italic;
+  font-size: clamp(1.5rem, 3vw, 2.5rem);
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+/* ─── Kicker / label ─────────────────────────── */
+.kicker {
+  font-family: "Oswald", sans-serif;
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  line-height: 1.6;
+}
+
+/* ─── Editorial large number ─────────────────── */
+.editorial-num {
+  font-family: "Playfair Display", serif;
+  font-weight: 900;
+  color: #EAE6DE;
+  line-height: 1;
+  user-select: none;
+}
+
+/* ─── Card hover lift ────────────────────────── */
+.card-hover-lift {
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+.card-hover-lift:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.09);
+}
+
+/* ─── Tag pill ───────────────────────────────── */
+.tag-pill {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1px solid currentColor;
+  font-size: 0.625rem;
+  font-family: "Oswald", sans-serif;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  line-height: 1.7;
+  transition: background 0.2s, color 0.2s;
+}
+.tag-pill:hover { background: #0E0E0E; color: #fff; border-color: #0E0E0E; }
+
+/* ─── Film strip ticker ──────────────────────── */
+.ticker-wrapper { overflow: hidden; white-space: nowrap; }
+.ticker-inner   { display: inline-flex; animation: filmReel 40s linear infinite; }
+.ticker-inner:hover { animation-play-state: paused; }
+
+/* ─── Language dropdown ──────────────────────── */
+.lang-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  background: #fff;
+  border: 1px solid #DDD9D0;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.13), 0 4px 12px rgba(0,0,0,0.06);
+  z-index: 200;
+  min-width: 210px;
+  border-radius: 0;
+}
+.lang-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 16px;
+  font-family: "Source Serif 4", serif;
+  font-size: 0.85rem;
+  color: #4a4a4a;
+  transition: background 0.15s, color 0.15s;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  text-align: left;
+}
+.lang-option:hover  { background: #F9F7F4; color: #0E0E0E; }
+.lang-option.active { color: #0E0E0E; font-weight: 600; }
+
+/* ─── Magazine masthead ──────────────────────── */
+.masthead-title {
+  font-family: "Cormorant Garamond", "Playfair Display", serif;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+/* ─── Section containers ─────────────────────── */
+.magazine-section  { padding-top: 5rem; padding-bottom: 5rem; }
+.section-separator { height: 1px; background: #DDD9D0; }
+
+/* ─── Drop cap ───────────────────────────────── */
+.drop-cap::first-letter {
+  font-family: "Cormorant Garamond", "Playfair Display", serif;
+  font-weight: 700;
+  font-size: 5.5rem;
+  line-height: 0.82;
+  float: left;
+  margin-right: 0.15em;
+  margin-top: 0.05em;
+  color: #C5A059;
+}
+
+/* ─── WordPress In-Article Image Alignments & Text Wrapping ─── */
+.prose-article .alignleft,
+.article-content .alignleft,
+figure.alignleft {
+  float: left !important;
+  margin: 0.5rem 1.75rem 1.25rem 0 !important;
+  max-width: 45% !important;
+  display: block;
+}
+
+.prose-article .alignright,
+.article-content .alignright,
+figure.alignright {
+  float: right !important;
+  margin: 0.5rem 0 1.25rem 1.75rem !important;
+  max-width: 45% !important;
+  display: block;
+}
+
+.prose-article .aligncenter,
+.article-content .aligncenter,
+figure.aligncenter {
+  display: block !important;
+  margin: 1.5rem auto !important;
+  clear: both;
+  text-align: center;
+}
+
+.prose-article figure,
+.article-content figure {
+  margin-top: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.prose-article figure img,
+.article-content figure img {
+  width: 100%;
+  height: auto;
+  border-radius: 2px;
+}
+
+.prose-article img,
+.article-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 2px;
+}
+
+/* MS Word-style Floating Image & Multi-Image Gallery Layout */
+.prose-article .pof-img-left,
+.article-content .pof-img-left {
+  float: left;
+  margin: 0.25rem 1.25rem 0.75rem 0;
+}
+
+.prose-article .pof-img-right,
+.article-content .pof-img-right {
+  float: right;
+  margin: 0.25rem 0 0.75rem 1.25rem;
+}
+
+.prose-article .pof-img-center,
+.article-content .pof-img-center {
+  display: block;
+  float: none;
+  margin: 1.25rem auto;
+}
+
+.prose-article .pof-gallery-grid,
+.article-content .pof-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.75rem;
+  margin: 1.25rem 0;
+  clear: both;
+}
+
+.prose-article .pof-gallery-grid img,
+.article-content .pof-gallery-grid img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid #DDD9D0;
+}
+
+.prose-article .wp-caption,
+.article-content .wp-caption {
+  max-width: 100%;
+}
+
+.prose-article .wp-caption-text,
+.article-content .wp-caption-text,
+figcaption {
+  font-size: 0.8rem !important;
+  font-style: italic !important;
+  color: #666 !important;
+  margin-top: 0.4rem !important;
+  line-height: 1.4 !important;
+  text-align: center;
+}
+
+/* Clearfix for paragraphs and headings following floated images */
+.prose-article::after,
+.article-content::after {
+  content: "";
+  display: table;
+  clear: both;
+}
+
+.prose-article h2,
+.article-content h2 {
+  clear: both !important;
+  font-size: 1.6rem !important;
+  font-weight: 700 !important;
+  margin-top: 2rem !important;
+  margin-bottom: 0.75rem !important;
+  color: #0E0E0E !important;
+}
+
+.prose-article h3,
+.article-content h3 {
+  clear: both !important;
+  font-size: 1.3rem !important;
+  font-weight: 700 !important;
+  margin-top: 1.5rem !important;
+  margin-bottom: 0.5rem !important;
+  color: #0E0E0E !important;
+}
+
+.prose-article p,
+.article-content p {
+  line-height: 1.8 !important;
+  margin-bottom: 1.35rem !important;
+  color: #222 !important;
+  font-size: 17px !important;
+}
+
+.prose-article blockquote,
+.article-content blockquote {
+  clear: both !important;
+  border-left: 3px solid #C5A059 !important;
+  padding-left: 1.25rem !important;
+  margin: 1.75rem 0 !important;
+  font-style: italic !important;
+  font-size: 1.1rem !important;
+  color: #333 !important;
+}
+
+@media (max-width: 640px) {
+  .prose-article .alignleft,
+  .article-content .alignleft,
+  figure.alignleft,
+  .prose-article .alignright,
+  .article-content .alignright,
+  figure.alignright,
+  .prose-article .pof-img-left,
+  .article-content .pof-img-left,
+  .prose-article .pof-img-right,
+  .article-content .pof-img-right {
+    float: none !important;
+    margin: 1rem auto !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    display: block !important;
+  }
+}
+

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0E0E0E" />
+  <title>Offline | Planet of Films</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: #0E0E0E;
+      color: #F5F2EB;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+    .logo {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: 2px solid #333;
+      margin-bottom: 24px;
+      object-fit: cover;
+    }
+    .badge {
+      display: inline-block;
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      font-weight: 700;
+      color: #D4A373;
+      border: 1px solid rgba(212, 163, 115, 0.3);
+      padding: 4px 12px;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-family: "Playfair Display", Georgia, serif;
+      font-size: 32px;
+      line-height: 1.2;
+      margin-bottom: 12px;
+      color: #FFFFFF;
+    }
+    p {
+      font-family: Georgia, serif;
+      font-size: 16px;
+      line-height: 1.6;
+      color: #AAAAAA;
+      max-width: 480px;
+      margin-bottom: 28px;
+    }
+    .actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 24px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s ease;
+      border: none;
+    }
+    .btn-primary {
+      background-color: #D4A373;
+      color: #0E0E0E;
+    }
+    .btn-primary:hover {
+      background-color: #E2B888;
+    }
+    .btn-secondary {
+      background-color: transparent;
+      color: #FFFFFF;
+      border: 1px solid #333;
+    }
+    .btn-secondary:hover {
+      border-color: #666;
+    }
+  </style>
+</head>
+<body>
+  <img src="/icons/icon-192x192.png" alt="Planet of Films" class="logo" />
+  <div class="badge">Connection Offline</div>
+  <h1>You are currently offline</h1>
+  <p>
+    Planet of Films app has cached your recent articles and cinema releases. Reconnect to the internet for live box office tracking and breaking news updates.
+  </p>
+  <div class="actions">
+    <button onclick="window.location.reload()" class="btn btn-primary">Retry Connection</button>
+    <button onclick="window.history.back()" class="btn btn-secondary">Go Back</button>
+  </div>
+</body>
+</html>
