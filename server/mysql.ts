@@ -60,6 +60,7 @@ export function getMysqlUrlFromEnv(): string | null {
 class MySqlAdapter {
   private pool: Pool | null = null;
   private initialized = false;
+  public lastError = "";
 
   public isEnabled(): boolean {
     if (getMysqlUrlFromEnv()) return true;
@@ -212,10 +213,12 @@ class MySqlAdapter {
       }
 
       this.initialized = true;
+      this.lastError = "";
       console.log("[MySQL] Connected and pof_* schema verified.");
       return true;
     } catch (err: any) {
-      console.warn("[MySQL] Schema verification skipped (fallback active):", err.message);
+      this.lastError = `${err?.code ? `[${err.code}] ` : ""}${err?.message || "Connection failed"}`;
+      console.warn("[MySQL] Schema verification skipped (fallback active):", this.lastError);
       return false;
     }
   }

@@ -1418,7 +1418,7 @@ export function registerAdminApiRoutes(router: Router, db: DatabaseService) {
     if (!schemaOk) {
       ctx.status(500).json({
         success: false,
-        error: "Could not connect to MySQL or initialize pof_* tables. Check DB credentials in Hostinger.",
+        error: `Could not connect to MySQL: ${mysqlDb.lastError || "Check DB credentials in Hostinger."} (Tip: try DB_HOST=127.0.0.1 or localhost on Hostinger Cloud Startup.)`,
       });
       return;
     }
