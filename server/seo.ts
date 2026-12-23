@@ -641,7 +641,7 @@ function generateServerRenderedHtml(seo: SeoPayload): string {
       <div id="ssr-main-container" style="max-width: 1400px; margin: 0 auto; padding: 2rem 1.5rem; font-family: sans-serif;">
         <header style="margin-bottom: 2.5rem; border-bottom: 1px solid #DDD; padding-bottom: 1rem;">
           <h1 style="font-size: 2.5rem; margin: 0; font-family: serif; color: #0E0E0E;">Planet of Films</h1>
-          <p style="color: #666; margin-top: 0.5rem; font-size: 1.05rem;">Global Cinema, Box Office Trade & International Film Festival Intelligence</p>
+          <p style="color: #666; margin-top: 0.5rem; font-size: 1.05rem;">Home planet for Cinephiles</p>
         </header>
         <main>
           ${bodyHtml}
@@ -689,7 +689,7 @@ export function injectSeoTags(baseHtml: string, seo: SeoPayload, pluginsConfig?:
     if (gsc) {
       extraHeadTags.push(`<meta name="google-site-verification" content="${escapeHtml(gsc)}" />`);
     }
-    if (ga4 && /^[A-Z0-9-]+$/i.test(ga4)) {
+    if (ga4 && /^[A-Z0-9-]+$/i.test(ga4) && !baseHtml.includes(`gtag/js?id=${ga4}`)) {
       extraHeadTags.push(
         `<script async src="https://www.googletagmanager.com/gtag/js?id=${escapeHtml(ga4)}"></script>`,
         `<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',${JSON.stringify(ga4)});</script>`

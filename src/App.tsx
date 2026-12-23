@@ -667,7 +667,7 @@ export default function App() {
     } else if (activePage === "author" && routeParam) {
       document.title = `${routeParam.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())} — Author Profile | Planet of Films`;
     } else if (activePage === "home") {
-      document.title = "Planet of Films | Global Cinema, Box Office Trade & Film Festival Intelligence";
+      document.title = "Planet of Films | Home planet for Cinephiles";
     }
 
     if (activePage === "admin") return;
@@ -878,7 +878,7 @@ export default function App() {
                   />
                   {!scrolled && (
                     <span className="kicker text-[9px] md:text-[10px] tracking-widest text-[#777] hidden sm:block uppercase mt-0.5">
-                      Global Cinema &amp; Festival Intelligence
+                      Home planet for Cinephiles
                     </span>
                   )}
                 </div>
