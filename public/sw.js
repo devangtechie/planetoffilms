@@ -1,7 +1,15 @@
 // public/sw.js
 // Planet of Films Progressive Web App (PWA) Service Worker
 
-const CACHE_NAME = "pof-pwa-v1.0.6";
+const CACHE_NAME = "pof-pwa-v1.0.7";
+const THIRD_PARTY_BYPASS_HOSTS = [
+  "googletagmanager.com",
+  "google-analytics.com",
+  "analytics.google.com",
+  "doubleclick.net",
+  "googlesyndication.com",
+  "onesignal.com",
+];
 const PRECACHE_ASSETS = [
   "/",
   "/offline.html",
@@ -39,15 +47,29 @@ self.addEventListener("activate", (event) => {
 // Fetch Event: Intelligent Offline & Caching Strategy
 self.addEventListener("fetch", (event) => {
   const request = event.request;
-  const url = new URL(request.url);
-
-  // Only handle HTTP/HTTPS GET requests and never intercept /api/ or /admin routes
   if (request.method !== "GET") return;
+
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return;
+  }
+
+  // Only handle http/https same-origin requests — NEVER intercept third-party analytics/CDNs
+  if (url.protocol !== "http:" && url.protocol !== "https:") return;
+  if (url.origin !== self.location.origin) return;
+  if (THIRD_PARTY_BYPASS_HOSTS.some((h) => url.hostname === h || url.hostname.endsWith(`.${h}`))) {
+    return;
+  }
+
+  // Never intercept /api/, /admin, uploads, sitemaps, or WordPress media redirects
   if (
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/admin") ||
     url.pathname.startsWith("/editorial-vault") ||
     url.pathname.startsWith("/uploads/") ||
+    url.pathname.startsWith("/wp-content/uploads/") ||
     url.pathname.startsWith("/post-sitemap") ||
     url.pathname.endsWith(".xml")
   ) return;
@@ -91,13 +113,13 @@ self.addEventListener("fetch", (event) => {
           }
           return networkResponse;
         })
-        .catch(() => caches.match(request))
+        .catch(async () => (await caches.match(request)) || Response.error())
     );
     return;
   }
 
   // Default: Network fetch with cache fallback
   event.respondWith(
-    fetch(request).catch(() => caches.match(request))
+    fetch(request).catch(async () => (await caches.match(request)) || Response.error())
   );
 });

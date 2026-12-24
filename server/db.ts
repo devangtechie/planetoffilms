@@ -2590,7 +2590,7 @@ export class DatabaseService {
     return {
       siteKit: {
         enabled: raw.siteKit?.enabled ?? true,
-        ga4MeasurementId: raw.siteKit?.ga4MeasurementId || "G-0VT4GRT24Z",
+        ga4MeasurementId: raw.siteKit?.ga4MeasurementId || "G-OVT4GRT24Z",
         gscVerificationMeta: raw.siteKit?.gscVerificationMeta || "",
         adsensePublisherId: raw.siteKit?.adsensePublisherId || "",
       },

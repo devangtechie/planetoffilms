@@ -10,13 +10,11 @@ installInspectGuard();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register('/sw.js')
+      .register('/sw.js', { updateViaCache: 'none' })
       .then((reg) => {
-        console.log('[PWA] Service Worker registered successfully:', reg.scope);
+        reg.update().catch(() => {});
       })
-      .catch((err) => {
-        console.warn('[PWA] Service Worker registration failed:', err);
-      });
+      .catch(() => {});
   });
 }
 
