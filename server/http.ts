@@ -151,6 +151,28 @@ export async function createPlainServer(options?: { isProd?: boolean }) {
       res.end("Not Found");
       return;
     }
+
+    // Redirect legacy /wp-content/uploads/* assets to persistent media subdomain
+    // if not present on local disk (prevents Hostinger GitHub redeploy wipes).
+    if (pathname.startsWith("/wp-content/uploads/")) {
+      const mediaBase = (process.env.MEDIA_BASE_URL || "https://media.planetoffilms.com").replace(/\/$/, "");
+      let localExists = false;
+      try {
+        const rel = decodeURIComponent(pathname.slice(1));
+        localExists = fs.existsSync(path.join(UPLOADS_DIR, rel));
+      } catch {
+        localExists = false;
+      }
+      if (!localExists && mediaBase) {
+        res.writeHead(301, {
+          Location: `${mediaBase}${pathname}${fullUrl.search}`,
+          "Cache-Control": "public, max-age=31536000, immutable",
+        });
+        res.end();
+        return;
+      }
+    }
+
     const staticDirs = Array.from(new Set([DIST_DIR, PUBLIC_DIR, TMP_UPLOADS_DIR, UPLOADS_DIR]));
     const isStaticServed = await serveStaticFile(req, res, staticDirs, pathname);
     if (isStaticServed) return;
