@@ -104,6 +104,7 @@ export interface Article {
   summary: string;
   content: string; // Full HTML content (only returned in detail endpoints)
   authorId: string;
+  coAuthorIds?: string[];
   category: ArticleCategory;
   subcategory?: string;
   wpCategories?: string[];

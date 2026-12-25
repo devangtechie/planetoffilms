@@ -607,7 +607,7 @@ export default function HomeView({
     hero: cfg.hero.enabled ? (
       <section
         key="hero"
-        className="relative w-full min-h-[500px] sm:min-h-[560px] md:min-h-[640px] lg:min-h-[78vh] flex flex-col justify-end overflow-hidden bg-[#0A0A0A] group select-none"
+        className="relative w-full min-h-[420px] sm:min-h-[520px] md:min-h-[600px] lg:min-h-[72vh] flex flex-col justify-end overflow-hidden bg-[#0A0A0A] group select-none"
         onMouseEnter={() => setIsHeroPaused(true)}
         onMouseLeave={() => setIsHeroPaused(false)}
       >
@@ -629,7 +629,7 @@ export default function HomeView({
                   isActive ? "scale-100 group-hover:scale-[1.02]" : "scale-105"
                 } ${getImageFocalClass(slideImg, story.focalPoint)}`}
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-black/30" />
+              <div className="absolute inset-x-0 bottom-0 h-[62%] sm:h-[58%] bg-gradient-to-t from-black/95 via-black/60 to-transparent" />
             </div>
           );
         })}
@@ -661,15 +661,15 @@ export default function HomeView({
 
         {/* Hero Content Area */}
         <div
-          className="relative z-10 p-6 sm:p-8 md:p-12 lg:p-16 max-w-[1400px] mx-auto w-full cursor-pointer"
+          className="relative z-10 p-4 sm:p-7 md:p-10 lg:p-14 pt-28 sm:pt-36 md:pt-44 max-w-[1400px] mx-auto w-full cursor-pointer"
           onClick={() => onSelectArticle(currentHero)}
         >
           <div className="max-w-4xl">
-            <div className="flex flex-wrap items-center gap-2 mb-3">
-              <span className="kicker text-accent tracking-widest bg-black/80 backdrop-blur-sm px-3 py-1 border border-accent/40 text-xs font-bold uppercase">
+            <div className="flex flex-wrap items-center gap-2 mb-2 sm:mb-3">
+              <span className="kicker text-accent tracking-widest bg-black/80 backdrop-blur-sm px-2.5 sm:px-3 py-1 border border-accent/40 text-[10px] sm:text-xs font-bold uppercase">
                 {cfg.hero.badgeLabel || t.topStory} · {formatCategory(currentHero.category).toUpperCase()}
               </span>
-              <span className="kicker text-white/70 bg-black/50 backdrop-blur-sm px-2.5 py-1 text-[11px] font-mono border border-white/10">
+              <span className="kicker text-white/70 bg-black/50 backdrop-blur-sm px-2 py-1 text-[10px] sm:text-[11px] font-mono border border-white/10">
                 0{activeHeroIndex + 1} / 0{heroStories.length}
               </span>
               {isHeroPaused && (
@@ -679,11 +679,11 @@ export default function HomeView({
               )}
             </div>
 
-            <h1 className="font-display font-bold text-2xl sm:text-3xl md:text-5xl lg:text-6xl xl:text-[4rem] text-white leading-[1.12] mb-3 sm:mb-4 drop-shadow-xl hover:text-accent transition-colors duration-300 break-words line-clamp-3 md:line-clamp-4">
+            <h1 className="font-display font-bold text-xl sm:text-3xl md:text-4xl lg:text-5xl xl:text-[3.5rem] text-white leading-[1.12] mb-2 sm:mb-3 drop-shadow-xl hover:text-accent transition-colors duration-300 break-words line-clamp-3">
               {activeHeroIndex === 0 && cfg.hero.customTitle ? cfg.hero.customTitle : currentHero.title}
             </h1>
 
-            <p className="font-serif text-white/90 text-sm sm:text-base md:text-lg lg:text-xl leading-relaxed max-w-3xl mb-5 sm:mb-6 line-clamp-2 sm:line-clamp-3 drop-shadow">
+            <p className="font-serif text-white/90 text-xs sm:text-sm md:text-base lg:text-lg leading-relaxed max-w-3xl mb-3 sm:mb-5 line-clamp-2 drop-shadow">
               {activeHeroIndex === 0 && cfg.hero.customSummary ? cfg.hero.customSummary : currentHero.summary}
             </p>
 
@@ -699,7 +699,7 @@ export default function HomeView({
           </div>
 
           {/* Numbered Story Switcher Tabs */}
-          <div className="mt-8 pt-4 border-t border-white/15 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 sm:gap-3">
+          <div className="mt-4 sm:mt-6 pt-3 border-t border-white/15 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
             {heroStories.map((story, idx) => {
               const isSelected = idx === activeHeroIndex;
               return (
@@ -1086,11 +1086,6 @@ export default function HomeView({
                       </td>
                       <td className="py-3 px-2 text-right font-mono font-bold text-white">
                         {item.weekend}
-                        <span className={`block text-[9px] font-mono ${
-                          item.change === "NEW" ? "text-accent" : item.isPositive ? "text-emerald-400" : "text-rose-400"
-                        }`}>
-                          {item.change}
-                        </span>
                       </td>
                       <td className="py-3 px-2 text-right font-mono text-white/70 hidden sm:table-cell">
                         {item.domestic}

@@ -96,6 +96,10 @@ export default function AdminDashboard({
   const [adminPosts, setAdminPosts] = useState<Article[]>([]);
   const [hasLoadedPosts, setHasLoadedPosts] = useState(false);
   const [postCounts, setPostCounts] = useState<Record<string, number>>({});
+  const [postTotal, setPostTotal] = useState<number>(0);
+  const [postPage, setPostPage] = useState<number>(1);
+  const [isLoadingPosts, setIsLoadingPosts] = useState<boolean>(false);
+  const [isLoadingMorePosts, setIsLoadingMorePosts] = useState<boolean>(false);
   const [postStatusFilter, setPostStatusFilter] = useState<PostStatus | "all">("all");
   const [postSearch, setPostSearch] = useState("");
   const [editingPost, setEditingPost] = useState<Article | null>(null);
@@ -135,6 +139,7 @@ export default function AdminDashboard({
   const [calGenreFilter, setCalGenreFilter] = useState("all");
   const [calStatusFilter, setCalStatusFilter] = useState<"upcoming" | "archived" | "all">("all");
   const [calSortOrder, setCalSortOrder] = useState<"date-asc" | "date-desc" | "title-asc">("date-asc");
+  const [calVisibleCount, setCalVisibleCount] = useState<number>(100);
   const [isSavingCal, setIsSavingCal] = useState(false);
   const [isUploadingCalImg, setIsUploadingCalImg] = useState(false);
   const [calError, setCalError] = useState("");
@@ -265,7 +270,7 @@ export default function AdminDashboard({
       authorsRes, calRes, ottRes, subsRes,
       redRes, sysRes, infraRes,
     ] = await Promise.all([
-      safe(fetchAdminPosts({ limit: 80 }), { items: [], total: 0 }),
+      safe(fetchAdminPosts({ page: 1, limit: 100 }), { items: [], total: 0 }),
       safe(fetchPostTemplates(), []),
       safe(fetchCategories(), []),
       safe(fetchTags("", 200), []),
@@ -282,7 +287,7 @@ export default function AdminDashboard({
       canManageEditorial ? safe(fetchAdminHomeConfig(), null) : Promise.resolve(null),
       canManageEditorial ? safe(fetchAdminSitemap(), null) : Promise.resolve(null),
       canManageEditorial ? safe(fetchAuthors(), []) : Promise.resolve([]),
-      canManageEditorial ? safe(fetchCalendar({ limit: 500 }), []) : Promise.resolve([]),
+      canManageEditorial ? safe(fetchCalendar({ limit: 2000 }), []) : Promise.resolve([]),
       canManageEditorial ? safe(fetchAdminOttListings(), []) : Promise.resolve([]),
       canManageEditorial ? safe(fetchAdminSubscribers(), []) : Promise.resolve([]),
       canViewStudio ? safe(fetchRedirects(), []) : Promise.resolve([]),
@@ -291,6 +296,8 @@ export default function AdminDashboard({
     ]);
 
     setAdminPosts(postsRes.items || []);
+    setPostTotal(typeof postsRes.total === "number" ? postsRes.total : (postsRes.items || []).length);
+    setPostPage(1);
     setPostCounts(postsRes.counts || {});
     setHasLoadedPosts(true);
     setTemplates(tpls);
@@ -320,6 +327,61 @@ export default function AdminDashboard({
       setAdSidebar(adsRes.sidebarHtml || "");
       setAdInFeed(adsRes.inFeedHtml || "");
     }
+  };
+
+  const loadPostsFromServer = async (opts: {
+    page: number;
+    status?: PostStatus | "all";
+    search?: string;
+    append?: boolean;
+  }) => {
+    const targetStatus = opts.status ?? postStatusFilter;
+    const targetSearch = (opts.search ?? postSearch).trim();
+    if (opts.append) {
+      setIsLoadingMorePosts(true);
+    } else {
+      setIsLoadingPosts(true);
+    }
+    try {
+      const res = await fetchAdminPosts({
+        page: opts.page,
+        limit: 100,
+        status: targetStatus,
+        search: targetSearch || undefined,
+      });
+      const items = res.items || [];
+      setAdminPosts((prev) => {
+        if (!opts.append) return items;
+        const existingIds = new Set(prev.map((p) => p.id));
+        const fresh = items.filter((p) => !existingIds.has(p.id));
+        return [...prev, ...fresh];
+      });
+      setPostTotal(typeof res.total === "number" ? res.total : items.length);
+      setPostPage(opts.page);
+      if (res.counts) setPostCounts(res.counts);
+      setHasLoadedPosts(true);
+    } finally {
+      setIsLoadingPosts(false);
+      setIsLoadingMorePosts(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isAuthenticated || !hasLoadedPosts) return;
+    const timer = setTimeout(() => {
+      loadPostsFromServer({ page: 1, status: postStatusFilter, search: postSearch, append: false });
+    }, 280);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [postSearch, postStatusFilter]);
+
+  const handleLoadMorePosts = () => {
+    loadPostsFromServer({
+      page: postPage + 1,
+      status: postStatusFilter,
+      search: postSearch,
+      append: true,
+    });
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -553,6 +615,8 @@ export default function AdminDashboard({
 
       setCalNotice(`${editingCal ? "Updated" : "Published"} "${saved.title}" to Movie Calendar.`);
       resetCalForm();
+      const latestCal = await fetchCalendar({ limit: 2000 });
+      if (Array.isArray(latestCal)) setAdminCalendarList(latestCal);
       onRefreshData();
       await loadAdminData();
     } catch (err: any) {
@@ -567,6 +631,8 @@ export default function AdminDashboard({
     try {
       const updated = await updateCalendarEntry(mov.id, { ...mov, isArchived: !mov.isArchived });
       setCalNotice(`"${updated.title}" moved to ${updated.isArchived ? "Past Releases (Archived)" : "Upcoming Releases"}.`);
+      const latestCal = await fetchCalendar({ limit: 2000 });
+      if (Array.isArray(latestCal)) setAdminCalendarList(latestCal);
       onRefreshData();
       await loadAdminData();
     } catch (err: any) {
@@ -649,6 +715,7 @@ export default function AdminDashboard({
       try {
         await deleteCalendarEntry(id);
         setCalNotice("Film deleted from calendar.");
+        setAdminCalendarList((prev) => (prev ? prev.filter((m) => m.id !== id) : prev));
         onRefreshData();
         await loadAdminData();
       } catch (err: any) {
@@ -1268,7 +1335,7 @@ export default function AdminDashboard({
               className={navItemCls("posts")}
             >
               <FileCode className="w-4 h-4" />
-              <span>{postsNavLabel} ({postSource.length})</span>
+              <span>{postsNavLabel} ({postCounts.all ?? (postTotal || postSource.length)})</span>
             </button>
 
             <button
@@ -1559,22 +1626,29 @@ export default function AdminDashboard({
                   </div>
                 </div>
 
-                {/* WordPress Status Sub-tabs */}
-                <div className="flex flex-wrap items-center gap-3 text-xs border-b border-[#C3C4C7] pb-2">
-                  {(["all", "published", "pending_review", "draft", "scheduled", "trash"] as const).map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setPostStatusFilter(st)}
-                      className={`cursor-pointer capitalize ${
-                        postStatusFilter === st
-                          ? "font-bold text-[#1D2327] underline"
-                          : "text-[#2271B1] hover:text-[#135E96]"
-                      }`}
-                    >
-                      {st.replace("_", " ")} ({postCounts[st] ?? filteredPosts.length})
-                    </button>
-                  ))}
+                {/* WordPress Status Sub-tabs + Showing X of Y */}
+                <div className="flex flex-wrap items-center justify-between gap-3 text-xs border-b border-[#C3C4C7] pb-2">
+                  <div className="flex flex-wrap items-center gap-3">
+                    {(["all", "published", "pending_review", "draft", "scheduled", "trash"] as const).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setPostStatusFilter(st)}
+                        className={`cursor-pointer capitalize ${
+                          postStatusFilter === st
+                            ? "font-bold text-[#1D2327] underline"
+                            : "text-[#2271B1] hover:text-[#135E96]"
+                        }`}
+                      >
+                        {st.replace("_", " ")} ({postCounts[st] ?? (st === postStatusFilter ? postTotal : 0)})
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-[11px] text-[#646970]">
+                    Showing <strong className="text-[#1D2327]">{filteredPosts.length}</strong> of{" "}
+                    <strong className="text-[#1D2327]">{Math.max(postTotal, filteredPosts.length)}</strong> total posts
+                    {isLoadingPosts ? " · Loading..." : ""}
+                  </span>
                 </div>
 
                 {/* WordPress Posts Table */}
@@ -1591,7 +1665,7 @@ export default function AdminDashboard({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#F0F0F1] text-[#1D2327]">
-                      {filteredPosts.slice(0, 60).map((art) => {
+                      {filteredPosts.map((art) => {
                         const st = art.status || "published";
                         const authorObj = safeAuthors.find((a) => a.id === art.authorId);
                         return (
@@ -1686,13 +1760,33 @@ export default function AdminDashboard({
                       {filteredPosts.length === 0 && (
                         <tr>
                           <td colSpan={6} className="p-8 text-center text-[#646970]">
-                            No posts found matching your current filter.
+                            {isLoadingPosts ? "Loading posts..." : "No posts found matching your current filter."}
                           </td>
                         </tr>
                       )}
                     </tbody>
                   </table>
                 </div>
+
+                {/* Server-Backed Load More / Pagination Bar */}
+                {adminPosts.length < postTotal && (
+                  <div className="bg-white border border-[#C3C4C7] p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <span className="text-[#646970]">
+                      Showing <strong className="text-[#1D2327]">{adminPosts.length}</strong> of{" "}
+                      <strong className="text-[#1D2327]">{postTotal}</strong> total posts
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isLoadingMorePosts}
+                      onClick={handleLoadMorePosts}
+                      className="px-4 py-1.5 bg-[#2271B1] hover:bg-[#135E96] text-white font-semibold rounded-sm cursor-pointer disabled:opacity-50"
+                    >
+                      {isLoadingMorePosts
+                        ? "Loading More..."
+                        : `Load More Posts (+${Math.min(100, postTotal - adminPosts.length)})`}
+                    </button>
+                  </div>
+                )}
               </div>
             )
           )}
@@ -1814,8 +1908,9 @@ export default function AdminDashboard({
               onDeleteStory={async (id) => {
                 const ok = await deleteWebStory(id);
                 if (ok) {
+                  setWebStoriesList((prev) => prev.filter((s) => s.id !== id));
                   onRefreshData();
-                  loadAdminData();
+                  await loadAdminData();
                 }
                 return ok;
               }}
@@ -2250,11 +2345,14 @@ export default function AdminDashboard({
                           All Films ({safeCalendar.length})
                         </button>
                       </div>
-                      <span className="text-[11px] text-[#646970]">Showing {Math.min(filteredCalendar.length, 60)} of {filteredCalendar.length} matching films</span>
+                      <span className="text-[11px] text-[#646970]">
+                        Showing <strong className="text-[#1D2327]">{Math.min(filteredCalendar.length, calVisibleCount)}</strong> of{" "}
+                        <strong className="text-[#1D2327]">{filteredCalendar.length}</strong> entries
+                      </span>
                     </div>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {filteredCalendar.slice(0, 60).map((mov) => (
+                    {filteredCalendar.slice(0, calVisibleCount).map((mov) => (
                       <div key={mov.id} className="bg-white border border-[#C3C4C7] p-3.5 flex gap-3">
                         <img
                           src={mov.posterUrl || "https://images.unsplash.com/photo-1440404653325-ab127d49abc1?w=200&h=300&fit=crop"}
@@ -2307,6 +2405,30 @@ export default function AdminDashboard({
                       </div>
                     ))}
                   </div>
+                  {filteredCalendar.length > calVisibleCount && (
+                    <div className="bg-white border border-[#C3C4C7] p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <span className="text-[#646970]">
+                        Showing <strong className="text-[#1D2327]">{Math.min(filteredCalendar.length, calVisibleCount)}</strong> of{" "}
+                        <strong className="text-[#1D2327]">{filteredCalendar.length}</strong> entries
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setCalVisibleCount((c) => c + 100)}
+                          className="px-3.5 py-1.5 bg-[#2271B1] hover:bg-[#135E96] text-white font-semibold rounded-sm cursor-pointer"
+                        >
+                          Load More (+{Math.min(100, filteredCalendar.length - calVisibleCount)})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCalVisibleCount(filteredCalendar.length)}
+                          className="px-3.5 py-1.5 border border-[#8C8F94] bg-[#F6F7F7] hover:bg-white text-[#1D2327] font-medium rounded-sm cursor-pointer"
+                        >
+                          Show All ({filteredCalendar.length})
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

@@ -36,7 +36,7 @@ import {
   SystemStatus,
 } from "../src/types.js";
 import { remoteDb } from "./remoteDb.js";
-import { searchEngine, isPublishedArticle } from "./search.js";
+import { searchEngine, isPublishedArticle, scoreHeadlineMatch, scoreTextMatch, stripHtml } from "./search.js";
 import { generatePostSeo } from "../src/lib/seoGenerator.js";
 import { DEFAULT_HOME_CONFIG, mergeHomeConfig } from "../src/lib/homeConfigDefaults.js";
 import {
@@ -578,11 +578,19 @@ export class DatabaseService {
         this.articlesByTag.set(tagLower, list);
       }
 
-      // By author
-      if (art.authorId) {
-        const list = this.articlesByAuthor.get(art.authorId) || [];
+      // By author (primary + co-authors)
+      const authIds = new Set<string>();
+      if (art.authorId) authIds.add(art.authorId);
+      if (Array.isArray(art.coAuthorIds)) {
+        for (const coId of art.coAuthorIds) {
+          const cleanCoId = String(coId || "").trim();
+          if (cleanCoId) authIds.add(cleanCoId);
+        }
+      }
+      for (const aId of authIds) {
+        const list = this.articlesByAuthor.get(aId) || [];
         list.push(art);
-        this.articlesByAuthor.set(art.authorId, list);
+        this.articlesByAuthor.set(aId, list);
       }
     }
 
@@ -627,7 +635,7 @@ export class DatabaseService {
     // Web Stories
     this.webStoriesBySlug.clear();
     for (const s of this.data.webStories || []) {
-      this.webStoriesBySlug.set(s.slug.toLowerCase(), s);
+      if (s.slug) this.webStoriesBySlug.set(s.slug.toLowerCase(), s);
     }
 
     // Redirects (explicit + auto-derived from article/movie oldPath)
@@ -891,13 +899,15 @@ export class DatabaseService {
     postType?: PostType;
     includeAllStatuses?: boolean;
     search?: string;
+    searchMode?: "headline" | "full";
     isHero?: boolean;
     isTrending?: boolean;
     isEditorPick?: boolean;
     sort?: "newest" | "oldest" | "popular";
   }) {
     const page = Math.max(1, Number(options.page) || 1);
-    const limit = Math.min(200, Math.max(1, Number(options.limit) || 20));
+    const maxLimit = options.includeAllStatuses ? 10000 : 500;
+    const limit = Math.min(maxLimit, Math.max(1, Number(options.limit) || 20));
 
     let pool: Article[] = [];
 
@@ -962,15 +972,37 @@ export class DatabaseService {
       pool = pool.filter((a) => Boolean(a.isEditorPick) === options.isEditorPick);
     }
 
+    let relevanceScores: Map<string, number> | null = null;
     if (options.search) {
       const q = options.search.toLowerCase().trim();
-      pool = pool.filter(
-        (a) =>
-          a.title.toLowerCase().includes(q) ||
-          (a.subHeadline || "").toLowerCase().includes(q) ||
-          a.summary.toLowerCase().includes(q) ||
-          (a.tags && a.tags.some((t) => t.toLowerCase().includes(q)))
-      );
+      if (options.searchMode === "headline") {
+        relevanceScores = new Map<string, number>();
+        pool = pool.filter((a) => {
+          const s = scoreHeadlineMatch(a.title, q);
+          if (s > 0) {
+            relevanceScores!.set(a.id, s);
+            return true;
+          }
+          return false;
+        });
+      } else {
+        pool = pool.filter((a) => {
+          if ((a.title || "").toLowerCase().includes(q)) return true;
+          if ((a.subHeadline || "").toLowerCase().includes(q)) return true;
+          if ((a.slug || "").toLowerCase().includes(q)) return true;
+          if (stripHtml(a.summary || "").toLowerCase().includes(q)) return true;
+          if (a.tags && a.tags.some((t) => t.toLowerCase().includes(q))) return true;
+          const primaryAuthor = this.authorsById.get(a.authorId);
+          if (primaryAuthor && primaryAuthor.name.toLowerCase().includes(q)) return true;
+          if (Array.isArray(a.coAuthorIds)) {
+            for (const coId of a.coAuthorIds) {
+              const coAuthor = this.authorsById.get(coId);
+              if (coAuthor && coAuthor.name.toLowerCase().includes(q)) return true;
+            }
+          }
+          return false;
+        });
+      }
     }
 
     // Sorting
@@ -978,6 +1010,12 @@ export class DatabaseService {
       pool.sort((a, b) => (b.views || 0) - (a.views || 0));
     } else if (options.sort === "oldest") {
       pool.sort((a, b) => new Date(a.publishDate).getTime() - new Date(b.publishDate).getTime());
+    } else if (relevanceScores) {
+      pool.sort((a, b) => {
+        const diff = (relevanceScores!.get(b.id) || 0) - (relevanceScores!.get(a.id) || 0);
+        if (diff !== 0) return diff;
+        return new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime();
+      });
     } else {
       // Default: newest first
       pool.sort((a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime());
@@ -1019,6 +1057,81 @@ export class DatabaseService {
     return searchEngine.findRelatedPosts(current, this.data.articles || [], limit);
   }
 
+  public unifiedSearch(query: string, mode: "headline" | "full" = "headline", limit = 20) {
+    const cleanQuery = (query || "").trim();
+    const boundedLimit = Math.min(100, Math.max(1, Number(limit) || 20));
+    if (!cleanQuery) {
+      return {
+        query: "",
+        mode,
+        articles: [] as ArticleListItem[],
+        authors: [] as Author[],
+        movies: [] as MovieCalendarEntry[],
+        webStories: [] as WebStory[],
+        totalResults: 0,
+      };
+    }
+
+    const articleResult = this.getArticles({
+      search: cleanQuery,
+      searchMode: mode,
+      limit: boundedLimit,
+      page: 1,
+    });
+
+    const authors = (this.data.authors || [])
+      .map((author) => ({
+        author,
+        score:
+          scoreTextMatch(author.name || "", cleanQuery) * 2 +
+          scoreTextMatch(author.role || "", cleanQuery) +
+          scoreTextMatch(author.bio || "", cleanQuery),
+      }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, boundedLimit)
+      .map((x) => x.author);
+
+    const movies = (this.data.calendar || [])
+      .map((movie) => {
+        const titleScore = scoreTextMatch(movie.title || "", cleanQuery) * 2;
+        const directorScore = scoreTextMatch(movie.director || "", cleanQuery);
+        const castScore = Array.isArray(movie.cast)
+          ? Math.max(0, ...movie.cast.map((c) => scoreTextMatch(c || "", cleanQuery)))
+          : 0;
+        return { movie, score: Math.max(titleScore, directorScore, castScore) };
+      })
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, boundedLimit)
+      .map((x) => x.movie);
+
+    const webStories = this.getWebStories()
+      .filter((s) => (s.status || "published") === "published")
+      .map((story) => ({
+        story,
+        score: Math.max(
+          scoreHeadlineMatch(story.title || "", cleanQuery),
+          scoreTextMatch(story.title || "", cleanQuery)
+        ),
+      }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, boundedLimit)
+      .map((x) => x.story);
+
+    return {
+      query: cleanQuery,
+      mode,
+      articles: articleResult.items,
+      authors,
+      movies,
+      webStories,
+      totalResults:
+        articleResult.items.length + authors.length + movies.length + webStories.length,
+    };
+  }
+
   public getCalendar(options: {
     page?: number;
     limit?: number;
@@ -1029,7 +1142,7 @@ export class DatabaseService {
     sort?: "releaseDateAsc" | "releaseDateDesc";
   }) {
     const page = Math.max(1, Number(options.page) || 1);
-    const limit = Math.min(1000, Math.max(1, Number(options.limit) || 500));
+    const limit = Math.min(10000, Math.max(1, Number(options.limit) || 500));
 
     let pool = [...(this.data.calendar || [])];
     const today = new Date().toISOString().split("T")[0];
@@ -1050,9 +1163,9 @@ export class DatabaseService {
       const q = options.search.toLowerCase().trim();
       pool = pool.filter(
         (m) =>
-          m.title.toLowerCase().includes(q) ||
-          m.director.toLowerCase().includes(q) ||
-          (m.cast && m.cast.some((c) => c.toLowerCase().includes(q)))
+          (m.title || "").toLowerCase().includes(q) ||
+          (m.director || "").toLowerCase().includes(q) ||
+          (Array.isArray(m.cast) && m.cast.some((c) => (c || "").toLowerCase().includes(q)))
       );
     }
 
@@ -1182,7 +1295,12 @@ export class DatabaseService {
   }
 
   public getWebStories(): WebStory[] {
-    return this.data.webStories || [];
+    return (this.data.webStories || []).map((s, idx) => ({
+      ...s,
+      id: s.id || s.slug || `ws_legacy_${idx}`,
+      slug: s.slug || String(s.title || `story-${idx}`).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
+      status: s.status === "draft" ? "draft" : "published",
+    }));
   }
 
   public getWebStoryBySlugOrId(slugOrId: string): WebStory | null {
@@ -1190,7 +1308,7 @@ export class DatabaseService {
     if (!clean) return null;
     return (
       this.webStoriesBySlug.get(clean) ||
-      (this.data.webStories || []).find((s) => s.id === slugOrId) ||
+      this.getWebStories().find((s) => s.id === slugOrId || (s.slug || "").toLowerCase() === clean) ||
       null
     );
   }
@@ -1201,7 +1319,7 @@ export class DatabaseService {
     }
 
     const existing = storyData.id
-      ? this.data.webStories.find((s) => s.id === storyData.id)
+      ? this.data.webStories.find((s) => s.id === storyData.id || (s.slug && s.slug === storyData.id))
       : undefined;
 
     const rawTitle = String(storyData.title || existing?.title || "Untitled Web Story").trim();
@@ -1262,7 +1380,7 @@ export class DatabaseService {
       slides,
     };
 
-    const idx = this.data.webStories.findIndex((s) => s.id === id);
+    const idx = this.data.webStories.findIndex((s) => s.id === id || (s.slug && s.slug === id) || (existing && s === existing));
     if (idx !== -1) {
       this.data.webStories[idx] = next;
     } else {
@@ -1283,7 +1401,10 @@ export class DatabaseService {
 
   public async deleteWebStory(id: string, userEmail = "admin"): Promise<boolean> {
     if (!Array.isArray(this.data.webStories)) return false;
-    const idx = this.data.webStories.findIndex((s) => s.id === id);
+    const cleanId = String(id || "").trim();
+    const idx = this.data.webStories.findIndex(
+      (s) => s.id === cleanId || (s.slug && s.slug.toLowerCase() === cleanId.toLowerCase())
+    );
     if (idx === -1) return false;
     const removed = this.data.webStories.splice(idx, 1)[0];
     this.addAuditLog("delete_web_story", "web_story", `Deleted Web Story "${removed.title}"`, userEmail, "warning");
@@ -1630,6 +1751,17 @@ export class DatabaseService {
         ? art.tags
         : autoSeo.suggestedTags.slice(0, 5);
 
+    const resolvedAuthorId = art.authorId || "auth_1";
+    const resolvedCoAuthorIds = Array.isArray(art.coAuthorIds)
+      ? Array.from(
+          new Set(
+            art.coAuthorIds
+              .map((coId) => String(coId || "").trim())
+              .filter((coId) => coId && coId !== resolvedAuthorId)
+          )
+        )
+      : undefined;
+
     const newArt: Article = {
       id,
       title: art.title || "Untitled Article",
@@ -1637,7 +1769,8 @@ export class DatabaseService {
       slug,
       summary: art.summary?.trim() ? art.summary.trim() : autoSeo.excerpt,
       content: art.content || "",
-      authorId: art.authorId || "auth_1",
+      authorId: resolvedAuthorId,
+      ...(resolvedCoAuthorIds !== undefined ? { coAuthorIds: resolvedCoAuthorIds } : {}),
       createdBy: art.createdBy || userEmail,
       category: (art.category as ArticleCategory) || "news",
       subcategory: art.subcategory || "General",

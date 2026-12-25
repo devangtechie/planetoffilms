@@ -58,14 +58,29 @@ export default function ArticleDetailView({
     };
   }, [article.id, article.slug]);
 
-  const authorObj = authors.find(a => a.id === article.authorId);
-  const authorName = authorObj?.name || "Editorial Staff";
-  const authorRole = authorObj?.role || "Contributor";
-  const authorAvatar = authorObj?.avatar;
-  const authorSlug = (authorObj?.name || "desk")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
+  const authorList = useMemo(() => {
+    const ids = [article.authorId, ...(article.coAuthorIds || [])].filter(Boolean);
+    const uniqueIds = Array.from(new Set(ids));
+    const resolved = uniqueIds
+      .map((id) => authors.find((a) => a.id === id))
+      .filter((a): a is Author => Boolean(a));
+    if (resolved.length > 0) return resolved;
+    return [
+      {
+        id: article.authorId || "editorial-staff",
+        name: "Editorial Staff",
+        role: "Contributor",
+        avatar: "",
+        bio: "",
+      },
+    ];
+  }, [article.authorId, article.coAuthorIds, authors]);
+
+  const toAuthorSlug = (name: string) =>
+    (name || "desk")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "");
 
   // Related: same category (Memoized)
   const relatedStories = useMemo(
@@ -166,33 +181,67 @@ export default function ArticleDetailView({
             </p>
           )}
 
-          {/* Author Box directly below Title */}
-          <button
-            type="button"
-            onClick={() => onNavigate?.(`author/${authorSlug}`)}
-            className="flex items-center gap-3.5 my-4 pb-4 border-b border-[#DDD9D0] w-full text-left group cursor-pointer"
-          >
-            {authorAvatar ? (
-              <img
-                src={authorAvatar}
-                alt={authorName}
-                className="w-11 h-11 rounded-full object-cover border border-[#DDD9D0] flex-shrink-0"
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).style.display = "none";
-                }}
-              />
-            ) : (
-              <div className="w-11 h-11 rounded-full bg-[#0E0E0E] text-accent flex items-center justify-center font-sans font-bold text-sm border border-accent/40 flex-shrink-0">
-                {authorName.charAt(0)}
-              </div>
-            )}
-            <div>
-              <p className="font-sans font-bold text-[#0E0E0E] group-hover:text-accent transition-colors text-sm tracking-wide">
-                {authorName}
-              </p>
-              <span className="text-accent font-semibold text-xs">{authorRole}</span>
+          {/* Author Box directly below Title (Supports Single & Multiple Co-Authors) */}
+          <div className="flex items-center gap-3.5 my-4 pb-4 border-b border-[#DDD9D0] w-full text-left">
+            <div className="flex items-center -space-x-2.5 flex-shrink-0">
+              {authorList.map((auth) => {
+                const slug = toAuthorSlug(auth.name);
+                return (
+                  <button
+                    key={auth.id}
+                    type="button"
+                    onClick={() => onNavigate?.(`author/${slug}`)}
+                    title={auth.name}
+                    className="rounded-full ring-2 ring-white cursor-pointer flex-shrink-0"
+                  >
+                    {auth.avatar ? (
+                      <img
+                        src={auth.avatar}
+                        alt={auth.name}
+                        className="w-11 h-11 rounded-full object-cover border border-[#DDD9D0]"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).style.display = "none";
+                        }}
+                      />
+                    ) : (
+                      <div className="w-11 h-11 rounded-full bg-[#0E0E0E] text-accent flex items-center justify-center font-sans font-bold text-sm border border-accent/40">
+                        {auth.name.charAt(0)}
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
             </div>
-          </button>
+            <div className="min-w-0">
+              <p className="font-sans font-bold text-[#0E0E0E] text-sm tracking-wide flex flex-wrap items-center gap-x-1">
+                <span className="font-normal text-[#666]">By</span>
+                {authorList.map((auth, idx) => {
+                  const slug = toAuthorSlug(auth.name);
+                  const isLast = idx === authorList.length - 1;
+                  const isSecondLast = idx === authorList.length - 2;
+                  return (
+                    <React.Fragment key={auth.id}>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate?.(`author/${slug}`)}
+                        className="hover:text-accent transition-colors cursor-pointer underline-offset-2 hover:underline"
+                      >
+                        {auth.name}
+                      </button>
+                      {!isLast && (
+                        <span className="font-normal text-[#666]">
+                          {isSecondLast ? " &" : ","}
+                        </span>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </p>
+              <span className="text-accent font-semibold text-xs block truncate">
+                {authorList.map((a) => a.role || "Contributor").join(" · ")}
+              </span>
+            </div>
+          </div>
 
           {/* Featured Image with Alt Text & Caption */}
           <figure className="my-6 w-full bg-[#EAE6DE] overflow-hidden border border-[#DDD9D0] relative group">

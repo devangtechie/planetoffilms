@@ -330,7 +330,7 @@ export function registerAdminApiRoutes(router: Router, db: DatabaseService) {
   // ─── POSTS / ARTICLES CRUD (WITH 4-ROLE RBAC & STATUSES) ──
 
   // Admin post listing (includes Drafts, Pending Review, Scheduled, Trash + status counts)
-  router.get("/api/admin/posts", async (ctx: RequestContext) => {
+  const handleAdminListPosts = async (ctx: RequestContext) => {
     const session = requireAdmin(ctx);
     if (!session) return;
 
@@ -342,7 +342,9 @@ export function registerAdminApiRoutes(router: Router, db: DatabaseService) {
     // Author & Contributor only view/manage their own posts (or if Author matches)
     if (effRole === "author" || effRole === "contributor") {
       all = all.filter(
-        (a) => a.createdBy === session.email || (session.authorId && a.authorId === session.authorId)
+        (a) =>
+          a.createdBy === session.email ||
+          (session.authorId && (a.authorId === session.authorId || (Array.isArray(a.coAuthorIds) && a.coAuthorIds.includes(session.authorId))))
       );
     }
 
@@ -355,9 +357,16 @@ export function registerAdminApiRoutes(router: Router, db: DatabaseService) {
       trash: all.filter((a) => a.status === "trash").length,
     };
 
+    const rawLimit = String(limit || "").trim().toLowerCase();
+    const parsedLimit = rawLimit === "all"
+      ? Math.max(all.length, 1000)
+      : limit
+      ? Math.min(500, Math.max(1, parseInt(limit, 10) || 100))
+      : 100;
+
     const result = db.getArticles({
       page: page ? parseInt(page, 10) : 1,
-      limit: limit ? parseInt(limit, 10) : 100,
+      limit: parsedLimit,
       status: (status as any) || "all",
       category: category as any,
       postType: postType as any,
@@ -367,8 +376,11 @@ export function registerAdminApiRoutes(router: Router, db: DatabaseService) {
       ownerAuthorId: effRole === "author" || effRole === "contributor" ? session.authorId : undefined,
     });
 
-    ctx.json({ ...result, counts });
-  });
+    ctx.json({ ...result, counts }, 200, { "Cache-Control": "no-store, no-cache, must-revalidate" });
+  };
+
+  router.get("/api/admin/posts", handleAdminListPosts);
+  router.get("/api/admin/articles", handleAdminListPosts);
 
   // 1-Click Approve & Publish for Editor & Admin on Contributor pending submissions
   router.post("/api/admin/posts/:id/approve", async (ctx: RequestContext) => {
@@ -547,6 +559,32 @@ export function registerAdminApiRoutes(router: Router, db: DatabaseService) {
   });
 
   // ─── MOVIE CALENDAR CRUD & BULK EDIT ──────────────────
+
+  router.get("/api/admin/calendar", (ctx: RequestContext) => {
+    const session = requireAdmin(ctx);
+    if (!session) return;
+
+    const { page, limit, region, genre, search, status, sort } = ctx.query;
+    const rawLimit = String(limit || "").trim().toLowerCase();
+    const allCount = db.getAllCalendar().length;
+    const parsedLimit = rawLimit === "all"
+      ? Math.max(allCount, 1000)
+      : limit
+      ? Math.min(2000, Math.max(1, parseInt(limit, 10) || 500))
+      : Math.max(allCount, 500);
+
+    const result = db.getCalendar({
+      page: page ? parseInt(page, 10) : 1,
+      limit: parsedLimit,
+      region: region as any,
+      genre,
+      search,
+      status: status as any,
+      sort: sort as any,
+    });
+
+    ctx.json(result, 200, { "Cache-Control": "no-store, no-cache, must-revalidate" });
+  });
 
   router.post("/api/admin/calendar", async (ctx: RequestContext) => {
     const session = requireRole(ctx, ["admin", "editor"]);

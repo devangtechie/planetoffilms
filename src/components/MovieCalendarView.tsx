@@ -74,6 +74,8 @@ export default function MovieCalendarView({
   const [selectedMovie, setSelectedMovie] = useState<MovieCalendarEntry | null>(null);
 
   const todayStr = new Date().toISOString().split("T")[0];
+  const isPastRelease = (movie: MovieCalendarEntry) =>
+    Boolean(movie.isArchived || (movie.releaseDate && movie.releaseDate < todayStr));
 
   const filteredFilms = calendar.filter((movie) => {
     // 1. Region match
@@ -112,9 +114,9 @@ export default function MovieCalendarView({
     // 5. Status filter
     let matchesStatus = true;
     if (selectedStatus === "upcoming") {
-      matchesStatus = !movie.isArchived;
+      matchesStatus = !isPastRelease(movie);
     } else if (selectedStatus === "archived") {
-      matchesStatus = movie.isArchived === true;
+      matchesStatus = isPastRelease(movie);
     }
 
     return matchesRegion && matchesCountry && matchesGenre && matchesSearch && matchesStatus;
@@ -175,7 +177,7 @@ export default function MovieCalendarView({
 
   const renderCard = (movie: MovieCalendarEntry) => {
     const isTbd = !movie.releaseDate;
-    const isArchived = Boolean(movie.isArchived);
+    const isArchived = isPastRelease(movie);
 
     return (
       <div
@@ -347,7 +349,7 @@ export default function MovieCalendarView({
               selectedStatus === "upcoming" ? "bg-[#0E0E0E] text-white" : "text-[#777] hover:text-black"
             }`}
           >
-            Upcoming Only ({calendar.filter((m) => !m.isArchived).length})
+            Upcoming Only ({calendar.filter((m) => !isPastRelease(m)).length})
           </button>
           <button
             onClick={() => setSelectedStatus("archived")}
@@ -355,7 +357,7 @@ export default function MovieCalendarView({
               selectedStatus === "archived" ? "bg-[#0E0E0E] text-white" : "text-[#777] hover:text-black"
             }`}
           >
-            <Archive className="w-3 h-3" /> Past Releases ({calendar.filter((m) => m.isArchived).length})
+            <Archive className="w-3 h-3" /> Archived ({calendar.filter((m) => isPastRelease(m)).length})
           </button>
           <button
             onClick={() => setSelectedStatus("all")}

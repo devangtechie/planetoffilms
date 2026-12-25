@@ -249,6 +249,9 @@ export function resolveSeoForRoute(pathname: string, db: DatabaseService): SeoPa
     "cookie-policy",
     "editorial-policy",
     "disclaimer",
+    "search",
+    "links",
+    "bio",
     "admin",
     "editorial-vault",
   ]);
@@ -439,6 +442,18 @@ export function resolveSeoForRoute(pathname: string, db: DatabaseService): SeoPa
       title: "Google Web Stories | Planet of Films",
       desc: "Fast, tap-through visual cinema micro-stories and visual rankings.",
     },
+    "search": {
+      title: "Search | Planet of Films",
+      desc: "Search Planet of Films for cinema news, film reviews, box office trade reports, authors, upcoming movie calendar releases, and web stories.",
+    },
+    "links": {
+      title: "Link in Bio | Planet of Films",
+      desc: "Official Planet of Films links — latest cinema stories, movie calendar, web stories, polls, and social channels.",
+    },
+    "bio": {
+      title: "Link in Bio | Planet of Films",
+      desc: "Official Planet of Films links — latest cinema stories, movie calendar, web stories, polls, and social channels.",
+    },
   };
 
   if (categoryTitles[cleanPath.slice(1)]) {
@@ -471,6 +486,11 @@ export function resolveSeoForRoute(pathname: string, db: DatabaseService): SeoPa
       } : cleanPath === "/articles" || cleanPath === "/editorial" || cleanPath === "/editorials" ? {
         latest: db.getArticles({ limit: 30, sort: "newest" }).items,
         authors: db.getAuthors(),
+      } : cleanPath === "/search" ? {
+        latest: db.getArticles({ limit: 12, sort: "newest" }).items,
+      } : cleanPath === "/links" || cleanPath === "/bio" ? {
+        latest: db.getArticles({ limit: 12, sort: "newest" }).items,
+        webStories: db.getWebStories().filter((s) => (s.status || "published") === "published").slice(0, 8),
       } : cleanPath === "/review-round-up" ? {
         latest: db.getArticles({ category: "movie-analysis", limit: 18 }).items,
       } : {

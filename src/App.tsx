@@ -40,6 +40,23 @@ const CategoryArchiveView = lazy(() => import("./components/CategoryArchiveView"
 const ArticlesArchiveView = lazy(() => import("./components/ArticlesArchiveView"));
 const EditorialView = lazy(() => import("./components/EditorialView"));
 const AuthorProfileView = lazy(() => import("./components/AuthorProfileView"));
+const SearchView = lazy(() => import("./components/SearchView"));
+const LinkInBioView = lazy(() => import("./components/LinkInBioView"));
+
+const PRIMARY_MENU_ITEMS: Array<{ page: string; label: string }> = [
+  { page: "home", label: "Home" },
+  { page: "news", label: "News" },
+  { page: "features", label: "Features" },
+  { page: "trade", label: "Box Office & Trade" },
+  { page: "review-round-up", label: "Review Round Up" },
+  { page: "festivals-awards", label: "Festivals & Awards" },
+  { page: "calendar", label: "Movie Calendar" },
+  { page: "polls", label: "Polls" },
+  { page: "what-to-watch", label: "What to Watch" },
+  { page: "web-stories", label: "Web Stories" },
+  { page: "editorial", label: "Editorial" },
+  { page: "about", label: "About / Team" },
+];
 
 export default function App() {
   const [activePage, setActivePage] = useState<string>(() => {
@@ -54,6 +71,8 @@ export default function App() {
     if (segs.length >= 2 && first === "category") return "category";
     if (segs.length >= 2 && first === "author") return "author";
     if (first === "web-stories") return "web-stories";
+    if (first === "search") return "search";
+    if (first === "links" || first === "bio") return "links";
     const articlePrefixes = new Set([
       "news", "trade", "features", "movie-analysis", "review-round-up",
       "festivals-awards", "festivaland-awards", "festival-and-awards",
@@ -78,7 +97,11 @@ export default function App() {
   const [selectedArticle, setSelectedArticle] = useState<Article | null>(() => initData?.article || null);
   const [isResolvingArticle, setIsResolvingArticle] = useState<boolean>(false);
   const [selectedMovie, setSelectedMovie] = useState<MovieCalendarEntry | null>(() => initData?.movie || null);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(() => {
+    if (typeof window === "undefined") return "";
+    const params = new URLSearchParams(window.location.search);
+    return params.get("q") || "";
+  });
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -271,6 +294,12 @@ export default function App() {
 
       if (firstSeg === "review-round-up" || firstSeg === "movie-analysis") {
         setActivePage("review-round-up");
+      } else if (firstSeg === "search") {
+        setActivePage("search");
+        const params = new URLSearchParams(window.location.search);
+        setSearchQuery(params.get("q") || "");
+      } else if (firstSeg === "links" || firstSeg === "bio") {
+        setActivePage("links");
       } else if (firstSeg === "editorial" || firstSeg === "editorials") {
         setActivePage("editorial");
       } else if (firstSeg === "calendar" || firstSeg === "movie-calendar") {
@@ -478,12 +507,14 @@ export default function App() {
     const urlPath =
       mappedState === "home"
         ? "/"
+        : mappedState === "search"
+        ? (searchQuery.trim() ? `/search?q=${encodeURIComponent(searchQuery.trim())}` : "/search")
         : mappedState === "about-us" && cleanTarget === "about"
         ? "/about"
         : mappedState === "contact-us" && cleanTarget === "contact"
         ? "/contact"
         : `/${mappedState}`;
-    if (window.location.pathname !== urlPath) {
+    if (window.location.pathname + window.location.search !== urlPath) {
       window.history.pushState({ page: mappedState }, "", urlPath);
     }
   };
@@ -504,11 +535,26 @@ export default function App() {
     }
   };
 
+  const navigateToSearch = (query: string) => {
+    const trimmed = query.trim();
+    setSearchQuery(trimmed);
+    setSelectedArticle(null);
+    setSelectedMovie(null);
+    setActiveWebStory(null);
+    setIsSearchModalOpen(false);
+    setMobileMenuOpen(false);
+    setActivePage("search");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    const urlPath = trimmed ? `/search?q=${encodeURIComponent(trimmed)}` : "/search";
+    if (window.location.pathname + window.location.search !== urlPath) {
+      window.history.pushState({ page: "search", q: trimmed }, "", urlPath);
+    }
+  };
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      setActivePage("search");
-      setSelectedArticle(null);
+      navigateToSearch(searchQuery);
     }
   };
 
@@ -666,6 +712,12 @@ export default function App() {
       document.title = `${catPretty} | Planet of Films`;
     } else if (activePage === "author" && routeParam) {
       document.title = `${routeParam.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())} — Author Profile | Planet of Films`;
+    } else if (activePage === "search") {
+      document.title = searchQuery.trim()
+        ? `Search: ${searchQuery.trim()} | Planet of Films`
+        : "Search | Planet of Films";
+    } else if (activePage === "links") {
+      document.title = "Links | Planet of Films";
     } else if (activePage === "home") {
       document.title = "Planet of Films | Home planet for Cinephiles";
     }
@@ -729,6 +781,25 @@ export default function App() {
           polls={polls}
           onRefreshData={loadAllData}
           onClose={() => handleNavigate("home")}
+        />
+      </Suspense>
+    );
+  }
+
+  if (activePage === "links") {
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen bg-[#07070A] flex flex-col items-center justify-center gap-3 text-white">
+            <div className="w-8 h-8 border-2 border-[#333] border-t-accent rounded-full animate-spin" />
+            <p className="kicker text-xs uppercase tracking-wider text-[#AAA]">Loading Links...</p>
+          </div>
+        }
+      >
+        <LinkInBioView
+          articles={articles}
+          onSelectArticle={handleSelectArticle}
+          onNavigate={handleNavigate}
         />
       </Suspense>
     );
@@ -980,18 +1051,11 @@ export default function App() {
               ref={navbarScrollRef}
               className="relative flex-1 flex items-center gap-4 lg:gap-5 overflow-x-auto py-1 scrollbar-none whitespace-nowrap snap-x snap-proximity"
             >
-              <NavLink page="home" label="Home" />
-              <NavLink page="news" label="News" />
-              <NavLink page="features" label="Features" />
-              <NavLink page="trade" label="Box Office & Trade" />
-              <NavLink page="review-round-up" label="Review Round Up" />
-              <NavLink page="festivals-awards" label="Festivals & Awards" />
-              <NavLink page="calendar" label="Movie Calendar" />
-              <NavLink page="polls" label="Polls" />
-              <NavLink page="what-to-watch" label="What to Watch" />
-              <NavLink page="web-stories" label="Web Stories" />
-              <NavLink page="editorial" label="Editorial" />
-              <NavLink page="about" label="About / Team" />
+              {PRIMARY_MENU_ITEMS.map((item) => (
+                <React.Fragment key={item.page}>
+                  <NavLink page={item.page} label={item.label} />
+                </React.Fragment>
+              ))}
             </div>
             {navCanScrollRight && (
               <button
@@ -1027,6 +1091,24 @@ export default function App() {
 
           <div className="p-8 md:p-12 max-w-[1400px] w-full mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12">
             <div>
+              <h3 className="font-sans font-bold text-xl uppercase tracking-widest text-accent mb-4 border-b border-[#222] pb-2">Website Menu</h3>
+              <ul className="space-y-2.5 font-serif text-base font-light">
+                {PRIMARY_MENU_ITEMS.map((item) => (
+                  <li key={item.page}>
+                    <button
+                      onClick={() => handleNavigate(item.page)}
+                      className={`hover:text-accent transition-colors cursor-pointer ${
+                        highlightedNavPage === item.page ? "text-accent font-semibold" : ""
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div>
               <h3 className="font-sans font-bold text-xl uppercase tracking-widest text-accent mb-4 border-b border-[#222] pb-2">News Categories</h3>
               <ul className="space-y-3 font-serif text-base font-light">
                 {[
@@ -1043,34 +1125,14 @@ export default function App() {
             </div>
 
             <div>
-              <h3 className="font-sans font-bold text-xl uppercase tracking-widest text-accent mb-4 border-b border-[#222] pb-2">Trade & Features</h3>
-              <ul className="space-y-3 font-serif text-base font-light">
-                {[
-                  ["articles", "All Articles Archive"],
-                  ["trade", "Trade & Box Office"],
-                  ["features", "Special Features"],
-                  ["review-round-up", "Review Round Up"],
-                  ["editorial", "Editorial & Essays"],
-                  ["calendar", "Movie Calendar"],
-                  ["category/hollywood-news", "Hollywood News"],
-                  ["category/festivaland-awards", "Festival & Awards"],
-                ].map(([p, l]) => (
-                  <li key={p}><button onClick={() => handleNavigate(p)} className="hover:text-accent transition-colors">{l}</button></li>
-                ))}
-              </ul>
-            </div>
-
-            <div>
               <h3 className="font-sans font-bold text-xl uppercase tracking-widest text-accent mb-4 border-b border-[#222] pb-2">Multimedia & Community</h3>
               <ul className="space-y-3 font-serif text-base font-light">
                 {[
-                  ["what-to-watch", "What to Watch (OTT Hub)"],
-                  ["web-stories", "Google Web Stories"],
-                  ["polls", "Reader Polls & Debates"],
                   ["#trending-section", "Trending Modules"],
                   ["#ott-section", "What to Watch Slider"],
                   ["#newsletter-section", "The Dispatch Newsletter"],
-                  ["about", "About Us & Team"],
+                  ["links", "Link in Bio"],
+                  ["search", "Search Archive"],
                   ["contact", "Contact Editorial Desk"],
                 ].map(([p, l]) => (
                   <li key={p}>
@@ -1357,31 +1419,20 @@ export default function App() {
               <PollsView polls={polls} onRefreshData={loadAllData} />
             )}
 
-            {/* 10. SEARCH RESULTS */}
+            {/* 10. SEARCH RESULTS (/search?q=...) */}
             {activePage === "search" && (
-              <div className="animate-fade-in space-y-10">
-                <div className="pb-4 border-b border-[#333]">
-                  <h2 className="masthead-title text-3xl md:text-5xl text-white">
-                    Search: <span className="italic text-accent">"{searchQuery}"</span>
-                  </h2>
-                  <p className="kicker text-[#CCC] mt-2">{globalFilteredArticles.length} matching stories</p>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                  {globalFilteredArticles.length === 0 ? (
-                    <div className="col-span-full text-center text-[#CCC] py-16 font-serif italic text-lg">
-                      No matching articles found. Try another search term.
-                    </div>
-                  ) : (
-                    globalFilteredArticles.map((art) => (
-                      <div key={art.id} onClick={() => handleSelectArticle(art)} className="group cursor-pointer border-b border-[#2A2A2A] pt-4 pb-6">
-                        <span className="kicker text-accent mb-2 block">{art.category}</span>
-                        <h3 className="masthead-title text-xl text-white group-hover:text-accent transition-colors leading-tight">{art.title}</h3>
-                        <p className="font-serif text-[#DDD9D0] text-xs line-clamp-2 mt-2">{art.summary}</p>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
+              <SearchView
+                initialQuery={searchQuery}
+                articles={articles}
+                authors={authors}
+                calendar={calendar}
+                webStories={webStories}
+                onQueryChange={setSearchQuery}
+                onSelectArticle={handleSelectArticle}
+                onSelectMovie={handleSelectMovie}
+                onOpenWebStory={handleOpenWebStory}
+                onNavigate={handleNavigate}
+              />
             )}
 
             {/* 11. ARTICLE READER VIEW */}
@@ -1440,28 +1491,21 @@ export default function App() {
           <div>
             <p className="kicker text-neutral-300 font-bold mb-5 tracking-wider uppercase text-xs">{t.navigate}</p>
             <div className="flex flex-wrap gap-x-5 gap-y-3">
-              {[
-                ["All Articles", "articles"],
-                ["News", "news"],
-                ["Features", "features"],
-                ["Trade", "trade"],
-                ["Review Round Up", "review-round-up"],
-                ["Festivals & Awards", "category/festivaland-awards"],
-                ["Hollywood News", "category/hollywood-news"],
-                ["Movie Calendar", "calendar"],
-                ["What to Watch", "what-to-watch"],
-                ["Web Stories", "web-stories"],
-                ["Editorial", "editorial"],
-                ["Polls", "polls"],
-                ["Our Team", "team"],
-                ["Editorial Guidelines", "editorial-policy"],
-                ["Cookie Policy", "cookie-policy"],
-                ["About Us", "about"],
-                ["Contact", "contact"],
-              ].map(([label, page]) => (
-                <button key={page} onClick={() => handleNavigate(page)}
-                  className="kicker text-neutral-300 hover:text-accent transition-colors text-xs">{label}</button>
+              {PRIMARY_MENU_ITEMS.map((item) => (
+                <button
+                  key={item.page}
+                  onClick={() => handleNavigate(item.page)}
+                  className="kicker text-neutral-300 hover:text-accent transition-colors text-xs cursor-pointer"
+                >
+                  {item.label}
+                </button>
               ))}
+              <button
+                onClick={() => handleNavigate("contact")}
+                className="kicker text-neutral-300 hover:text-accent transition-colors text-xs cursor-pointer"
+              >
+                Contact
+              </button>
             </div>
           </div>
           <div>
@@ -1597,9 +1641,7 @@ export default function App() {
               onSubmit={(e) => {
                 e.preventDefault();
                 if (searchQuery.trim()) {
-                  setIsSearchModalOpen(false);
-                  setActivePage("search");
-                  setSelectedArticle(null);
+                  navigateToSearch(searchQuery);
                 }
               }}
               className="mt-4 flex gap-2"
@@ -1649,11 +1691,8 @@ export default function App() {
                   ))}
                   {globalFilteredArticles.length > 5 && (
                     <button
-                      onClick={() => {
-                        setIsSearchModalOpen(false);
-                        setActivePage("search");
-                      }}
-                      className="mt-2 w-full text-center text-xs text-accent hover:underline py-2"
+                      onClick={() => navigateToSearch(searchQuery)}
+                      className="mt-2 w-full text-center text-xs text-accent hover:underline py-2 cursor-pointer"
                     >
                       View all {globalFilteredArticles.length} results →
                     </button>

@@ -5,7 +5,7 @@
 
 import React, { useState } from "react";
 import { Article, Author, BoxOfficeRegion, HomePageConfig } from "../types";
-import { TrendingUp, BarChart2, DollarSign, Globe2, ArrowUpRight, ArrowDownRight, Building2, ChevronRight, Award } from "lucide-react";
+import { TrendingUp, BarChart2, DollarSign, Globe2, Building2, ChevronRight, Award } from "lucide-react";
 import { matchesWpCategoryFilter } from "../lib/wpCategories";
 import { BOX_OFFICE_REGIONS, DEFAULT_HOME_CONFIG, mergeHomeConfig } from "../lib/homeConfigDefaults";
 
@@ -258,14 +258,6 @@ export default function TradeView({
                       </td>
                       <td className="py-3 text-right">
                         <span className="font-mono font-bold text-[#0E0E0E] block">{row.weekend}</span>
-                        <span
-                          className={`text-[10px] kicker inline-flex items-center ${
-                            row.isPositive ? "text-green-600" : "text-neutral-500"
-                          }`}
-                        >
-                          {row.isPositive ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
-                          {row.change}
-                        </span>
                       </td>
                       <td className="py-3 text-right font-mono font-bold text-accent">
                         {row.domestic}

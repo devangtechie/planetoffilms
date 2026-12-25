@@ -101,6 +101,7 @@ export default function WpPostEditor({
   const [authorId, setAuthorId] = useState(
     editingPost?.authorId || (isAuthorOnly && userAuthorId ? userAuthorId : authors[0]?.id || "auth_1")
   );
+  const [coAuthorId, setCoAuthorId] = useState<string>(editingPost?.coAuthorIds?.[0] || "");
   const [isHero, setIsHero] = useState(Boolean(editingPost?.isHero));
   const [isTrending, setIsTrending] = useState(Boolean(editingPost?.isTrending));
   const [isEditorPick, setIsEditorPick] = useState(Boolean(editingPost?.isEditorPick));
@@ -198,14 +199,34 @@ export default function WpPostEditor({
     );
   };
 
-  const addTag = (raw: string) => {
-    const clean = raw.trim().replace(/^#/, "");
-    if (!clean) return;
-    if (!tags.some((t) => t.toLowerCase() === clean.toLowerCase())) {
-      setTags([...tags, clean]);
+  const addTagsFromRaw = (raw: string) => {
+    const parts = raw
+      .split(/[,\n]+/)
+      .map((part) => part.trim().replace(/^#/, ""))
+      .filter(Boolean);
+    if (parts.length === 0) {
+      setTagInput("");
+      setShowTagDropdown(false);
+      return;
     }
+    setTags((prev) => {
+      const seen = new Set(prev.map((t) => t.toLowerCase()));
+      const next = [...prev];
+      for (const item of parts) {
+        const key = item.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          next.push(item);
+        }
+      }
+      return next;
+    });
     setTagInput("");
     setShowTagDropdown(false);
+  };
+
+  const addTag = (raw: string) => {
+    addTagsFromRaw(raw);
   };
 
   const handleAutoGenerateSeo = (includeTags = true) => {
@@ -284,6 +305,7 @@ export default function WpPostEditor({
         ogImage: ogImage.trim() || image.trim(),
         focalPoint,
         authorId,
+        coAuthorIds: coAuthorId ? [coAuthorId] : [],
         isHero: canFeatureSpotlight ? isHero : false,
         isTrending: canFeatureSpotlight ? isTrending : false,
         isEditorPick: canFeatureSpotlight ? isEditorPick : false,
@@ -660,30 +682,102 @@ export default function WpPostEditor({
             </div>
           </div>
 
-          {/* 2. REDESIGNED UNIFIED CATEGORIES METABOX (Auto-places on Website Sections) */}
-          <WpPostCategoriesBox
-            categories={categories}
-            wpCategories={wpCategories}
-            subcategory={subcategory}
-            sections={sections}
-            onToggleCategory={toggleWpCategory}
-            onToggleHomeSection={toggleHomeSection}
-            onSetPrimary={(val, opt) => {
-              setSubcategory(val);
-              if (opt) {
-                setCategory(opt.routeCategory);
-                setSections((sPrev) => (sPrev.includes(opt.sectionKey) ? sPrev : [...sPrev, opt.sectionKey]));
-                if (opt.parentName && !wpCategories.includes(opt.parentName)) {
-                  setWpCategories((prev) => Array.from(new Set([...prev, opt.parentName!, val])));
-                  return;
+          {/* 2. CLEAR 3-STEP PLACEMENT: Step 1 (Primary Page/Category) + Step 2 (Home) + Step 3 (Auto-Distribution) */}
+          <div className="space-y-2.5">
+            <div className="bg-[#F0F6FC] border border-[#2271B1]/30 border-l-4 border-l-[#2271B1] px-3.5 py-2 rounded-sm">
+              <div className="text-[11px] font-bold uppercase tracking-wide text-[#2271B1]">
+                Step 1 — Primary Page / Category
+              </div>
+              <p className="text-[11px] text-[#50575E]">
+                Controls which website page and URL section the post belongs to.
+              </p>
+            </div>
+            <WpPostCategoriesBox
+              categories={categories}
+              wpCategories={wpCategories}
+              subcategory={subcategory}
+              sections={sections}
+              onToggleCategory={toggleWpCategory}
+              onToggleHomeSection={toggleHomeSection}
+              onSetPrimary={(val, opt) => {
+                setSubcategory(val);
+                if (opt) {
+                  setCategory(opt.routeCategory);
+                  setSections((sPrev) => (sPrev.includes(opt.sectionKey) ? sPrev : [...sPrev, opt.sectionKey]));
+                  if (opt.parentName && !wpCategories.includes(opt.parentName)) {
+                    setWpCategories((prev) => Array.from(new Set([...prev, opt.parentName!, val])));
+                    return;
+                  }
                 }
-              }
-              if (!wpCategories.includes(val)) {
-                setWpCategories((prev) => [...prev, val]);
-              }
-            }}
-            onClearAll={() => setWpCategories([])}
-          />
+                if (!wpCategories.includes(val)) {
+                  setWpCategories((prev) => [...prev, val]);
+                }
+              }}
+              onClearAll={() => setWpCategories([])}
+            />
+
+            {/* Step 2 — Home Page Placement (Secondary) */}
+            <div className="bg-white border border-[#C3C4C7] rounded-sm shadow-xs">
+              <div className="px-4 py-2.5 border-b border-[#DCDCDE] bg-[#F6F7F7] flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-[#2271B1]" />
+                <div>
+                  <div className="font-semibold text-xs text-[#1D2327]">
+                    Step 2 — Home Page Placement (Secondary)
+                  </div>
+                </div>
+              </div>
+              <div className="p-4 space-y-2 text-xs text-[#1D2327]">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={sections.includes("home")}
+                    onChange={toggleHomeSection}
+                    className="accent-[#2271B1]"
+                  />
+                  <span>Show on Home Page</span>
+                </label>
+                {canFeatureSpotlight && (
+                  <>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={isHero}
+                        onChange={(e) => setIsHero(e.target.checked)}
+                        className="accent-[#2271B1]"
+                      />
+                      <span>Hero Carousel Spotlight</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={isTrending}
+                        onChange={(e) => setIsTrending(e.target.checked)}
+                        className="accent-[#2271B1]"
+                      />
+                      <span>Trending Now</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={isEditorPick}
+                        onChange={(e) => setIsEditorPick(e.target.checked)}
+                        className="accent-[#2271B1]"
+                      />
+                      <span>Editor&apos;s Pick</span>
+                    </label>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Step 3 — Auto-Distribution Helper Note */}
+            <div className="bg-[#F6F7F7] border border-[#C3C4C7] border-l-4 border-l-emerald-600 px-3.5 py-2.5 rounded-sm text-[11px] text-[#50575E]">
+              <div className="font-bold text-emerald-800 uppercase tracking-wide mb-0.5">
+                Step 3 — Auto-Distribution
+              </div>
+              <p>Automatically appears in Latest feeds on Home, its Primary Page, and reading templates.</p>
+            </div>
+          </div>
 
           {/* 3. TAGS METABOX (Free-text + Live Autocomplete - Brief Section 5.3) */}
           <div className="bg-white border border-[#C3C4C7] rounded-sm shadow-xs">
@@ -708,15 +802,22 @@ export default function WpPostEditor({
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === ",") {
                       e.preventDefault();
-                      addTag(tagInput);
+                      addTagsFromRaw(tagInput);
                     }
                   }}
-                  placeholder="e.g. Salman Khan"
+                  onPaste={(e) => {
+                    const pasted = e.clipboardData.getData("text");
+                    if (pasted && (pasted.includes(",") || pasted.includes("\n"))) {
+                      e.preventDefault();
+                      addTagsFromRaw(`${tagInput ? `${tagInput},` : ""}${pasted}`);
+                    }
+                  }}
+                  placeholder="e.g. bollywood, srk, king, box office"
                   className="flex-1 border border-[#8C8F94] px-2.5 py-1.5 text-xs text-[#1D2327] rounded-sm focus:outline-none focus:border-[#2271B1]"
                 />
                 <button
                   type="button"
-                  onClick={() => addTag(tagInput)}
+                  onClick={() => addTagsFromRaw(tagInput)}
                   className="px-3 py-1.5 border border-[#8C8F94] bg-[#F6F7F7] hover:bg-white text-xs text-[#1D2327] rounded-sm cursor-pointer"
                 >
                   Add
@@ -825,17 +926,21 @@ export default function WpPostEditor({
             </div>
           </div>
 
-          {/* 5. AUTHOR & SPOTLIGHT PLACEMENT */}
+          {/* 5. AUTHORS (PRIMARY & CO-AUTHOR) */}
           <div className="bg-white border border-[#C3C4C7] rounded-sm shadow-xs">
             <div className="px-4 py-2.5 border-b border-[#DCDCDE] bg-[#F6F7F7] font-semibold text-xs text-[#1D2327] flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#2271B1]" /> Author &amp; Placement
+              <Sparkles className="w-3.5 h-3.5 text-[#2271B1]" /> Author &amp; Co-Author
             </div>
             <div className="p-4 space-y-3 text-xs text-[#1D2327]">
               <div>
-                <label className="block text-[11px] font-medium text-[#50575E] mb-1">Author</label>
+                <label className="block text-[11px] font-medium text-[#50575E] mb-1">Primary Author</label>
                 <select
                   value={authorId}
-                  onChange={(e) => setAuthorId(e.target.value)}
+                  onChange={(e) => {
+                    const nextPrimary = e.target.value;
+                    setAuthorId(nextPrimary);
+                    if (coAuthorId === nextPrimary) setCoAuthorId("");
+                  }}
                   disabled={isAuthorOnly && Boolean(userAuthorId)}
                   className="w-full border border-[#8C8F94] px-2 py-1.5 text-xs text-[#1D2327] rounded-sm bg-white disabled:bg-[#F0F0F1]"
                 >
@@ -847,22 +952,25 @@ export default function WpPostEditor({
                 </select>
               </div>
 
-              {canFeatureSpotlight && (
-                <div className="space-y-1.5 pt-2 border-t border-[#F0F0F1]">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" checked={isHero} onChange={(e) => setIsHero(e.target.checked)} className="accent-[#2271B1]" />
-                    <span>Hero Lead Story (Top of Home)</span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" checked={isTrending} onChange={(e) => setIsTrending(e.target.checked)} className="accent-[#2271B1]" />
-                    <span>Trending Now</span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" checked={isEditorPick} onChange={(e) => setIsEditorPick(e.target.checked)} className="accent-[#2271B1]" />
-                    <span>Editor&apos;s Pick</span>
-                  </label>
-                </div>
-              )}
+              <div>
+                <label className="block text-[11px] font-medium text-[#50575E] mb-1">
+                  Second Writer (Co-Author) <span className="text-[#8C8F94] font-normal">(Optional)</span>
+                </label>
+                <select
+                  value={coAuthorId}
+                  onChange={(e) => setCoAuthorId(e.target.value)}
+                  className="w-full border border-[#8C8F94] px-2 py-1.5 text-xs text-[#1D2327] rounded-sm bg-white"
+                >
+                  <option value="">None (Single Author)</option>
+                  {authors
+                    .filter((a) => a.id !== authorId)
+                    .map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name} ({a.role})
+                      </option>
+                    ))}
+                </select>
+              </div>
             </div>
           </div>
         </div>

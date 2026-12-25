@@ -1256,9 +1256,10 @@ export default function WpWebStoryEditor({
                               setErrorMessage(err?.message || "Failed to delete Web Story.");
                             }
                           }}
-                          className="text-red-600 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                          title="Delete story"
+                          className="text-red-600 hover:underline inline-flex items-center gap-1 font-semibold cursor-pointer"
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <Trash2 className="w-3 h-3" /> Delete
                         </button>
                       </div>
                     </div>
@@ -1284,16 +1285,16 @@ export default function WpWebStoryEditor({
                       <button
                         type="button"
                         onClick={() => startEditStory(story)}
-                        className="px-2.5 py-1 bg-[#2271B1] text-white rounded-sm font-semibold cursor-pointer"
+                        className="px-2.5 py-1 bg-[#2271B1] text-white rounded-sm font-semibold inline-flex items-center gap-1 cursor-pointer"
                       >
-                        Open Editor
+                        <Edit className="w-3 h-3" /> Edit
                       </button>
                       <button
                         type="button"
                         onClick={() => onPreviewStory(story)}
-                        className="px-2.5 py-1 border border-[#8C8F94] bg-white rounded-sm cursor-pointer"
+                        className="px-2.5 py-1 border border-[#8C8F94] bg-white rounded-sm inline-flex items-center gap-1 cursor-pointer"
                       >
-                        Preview
+                        <Eye className="w-3 h-3" /> Preview
                       </button>
                       {story.slug && (
                         <a
@@ -1305,6 +1306,22 @@ export default function WpWebStoryEditor({
                           <ExternalLink className="w-3 h-3" /> AMP
                         </a>
                       )}
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!confirm(`Delete Web Story "${story.title}"?`)) return;
+                          setErrorMessage("");
+                          try {
+                            await onDeleteStory(story.id);
+                            setStatusMessage(`Deleted "${story.title}".`);
+                          } catch (err: any) {
+                            setErrorMessage(err?.message || "Failed to delete Web Story.");
+                          }
+                        }}
+                        className="px-2.5 py-1 border border-red-300 bg-red-50 hover:bg-red-100 text-red-700 rounded-sm font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" /> Delete
+                      </button>
                     </div>
                   </div>
                 ))}

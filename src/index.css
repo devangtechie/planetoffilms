@@ -414,6 +414,47 @@ figcaption {
   font-size: 17px !important;
 }
 
+/* ─── Interlinked Article Body Anchors (Clearly BLUE) ─── */
+.article-content a,
+.article-body a,
+.prose-article a,
+.prose a {
+  color: #1D4ED8 !important;
+  text-decoration: underline !important;
+  text-underline-offset: 2px !important;
+  font-weight: 500 !important;
+  transition: color 0.15s ease;
+}
+
+.article-content a:hover,
+.article-body a:hover,
+.prose-article a:hover,
+.prose a:hover {
+  color: #1E40AF !important;
+}
+
+.dark .article-content a,
+.dark .article-body a,
+.dark .prose-article a,
+.dark .prose a,
+.bg-\[\#0E0E0E\] .article-content a,
+.bg-\[\#0E0E0E\] .article-body a,
+.bg-\[\#0E0E0E\] .prose a,
+.article-dark a {
+  color: #60A5FA !important;
+}
+
+.dark .article-content a:hover,
+.dark .article-body a:hover,
+.dark .prose-article a:hover,
+.dark .prose a:hover,
+.bg-\[\#0E0E0E\] .article-content a:hover,
+.bg-\[\#0E0E0E\] .article-body a:hover,
+.bg-\[\#0E0E0E\] .prose a:hover,
+.article-dark a:hover {
+  color: #93C5FD !important;
+}
+
 .prose-article blockquote,
 .article-content blockquote {
   clear: both !important;

@@ -17,6 +17,8 @@ import {
   AlignRight,
   AlignJustify,
   Trash2,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { ImageWrapMode, InsertMediaOptions, MediaModalAction } from "./WpMediaModal";
 import { isVideoUrl } from "../../lib/mediaAccept";
@@ -276,6 +278,31 @@ export default function RichTextEditor({
     emitChange();
   };
 
+  const moveSelectedImage = (direction: "up" | "down") => {
+    if (!selectedImg || !editorRef.current) return;
+    const root = editorRef.current;
+
+    // Locate the direct child block inside editorRef that contains selectedImg
+    let node: HTMLElement | null = selectedImg;
+    while (node && node.parentElement && node.parentElement !== root) {
+      node = node.parentElement;
+    }
+    if (!node || node.parentElement !== root) return;
+
+    if (direction === "up") {
+      const prev = node.previousElementSibling;
+      if (!prev) return;
+      root.insertBefore(node, prev);
+    } else {
+      const next = node.nextElementSibling;
+      if (!next) return;
+      root.insertBefore(next, node);
+    }
+
+    selectedImg.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    emitChange();
+  };
+
   return (
     <div className="border border-[#C3C4C7] bg-white rounded-sm overflow-hidden shadow-xs">
       {/* Top Toolbar (WordPress + MS Word Style) */}
@@ -436,13 +463,13 @@ export default function RichTextEditor({
         <div className="bg-[#F0F6FC] border-b border-[#2271B1]/30 px-3 py-2 flex flex-wrap items-center gap-3 text-xs text-[#1D2327]">
           <span className="font-bold text-[11px] uppercase text-[#2271B1]">Image Tools:</span>
 
-          <div className="flex items-center gap-1">
-            <span className="text-[11px] text-[#50575E] mr-1">Wrap:</span>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="text-[11px] text-[#50575E] mr-1">Position:</span>
             {[
-              { id: "left" as ImageWrapMode, label: "Left (Text Right)" },
-              { id: "right" as ImageWrapMode, label: "Right (Text Left)" },
-              { id: "center" as ImageWrapMode, label: "Center" },
-              { id: "full" as ImageWrapMode, label: "Full" },
+              { id: "left" as ImageWrapMode, label: "Align Left (Wrap)" },
+              { id: "right" as ImageWrapMode, label: "Align Right (Wrap)" },
+              { id: "center" as ImageWrapMode, label: "Center Block (No Wrap)" },
+              { id: "full" as ImageWrapMode, label: "Full Width (100%)" },
             ].map((opt) => (
               <button
                 key={opt.id}
@@ -450,7 +477,7 @@ export default function RichTextEditor({
                 onClick={() =>
                   updateSelectedImageLayout(
                     opt.id,
-                    opt.id === "full" ? 100 : imgWidthPct === 100 ? 30 : imgWidthPct
+                    opt.id === "full" ? 100 : imgWidthPct === 100 ? 50 : imgWidthPct
                   )
                 }
                 className={`px-2 py-0.5 border rounded-sm text-[11px] cursor-pointer ${
@@ -466,12 +493,12 @@ export default function RichTextEditor({
 
           <div className="flex items-center gap-1">
             <span className="text-[11px] text-[#50575E] mr-1">Size:</span>
-            {[25, 30, 40, 50, 75, 100].map((pct) => (
+            {[30, 50, 75, 100].map((pct) => (
               <button
                 key={pct}
                 type="button"
                 onClick={() =>
-                  updateSelectedImageLayout(pct === 100 ? "full" : imgWrap === "full" ? "left" : imgWrap, pct)
+                  updateSelectedImageLayout(pct === 100 ? "full" : imgWrap === "full" ? "center" : imgWrap, pct)
                 }
                 className={`px-1.5 py-0.5 border rounded-sm text-[11px] font-mono cursor-pointer ${
                   imgWidthPct === pct
@@ -482,6 +509,26 @@ export default function RichTextEditor({
                 {pct}%
               </button>
             ))}
+          </div>
+
+          <div className="flex items-center gap-1">
+            <span className="text-[11px] text-[#50575E] mr-1">Move:</span>
+            <button
+              type="button"
+              onClick={() => moveSelectedImage("up")}
+              title="Move image up above previous paragraph"
+              className="px-2 py-0.5 border border-[#8C8F94] bg-white hover:bg-[#E5E7EB] rounded-sm text-[11px] flex items-center gap-1 cursor-pointer"
+            >
+              <ArrowUp className="w-3 h-3" /> Move Up
+            </button>
+            <button
+              type="button"
+              onClick={() => moveSelectedImage("down")}
+              title="Move image down below next paragraph"
+              className="px-2 py-0.5 border border-[#8C8F94] bg-white hover:bg-[#E5E7EB] rounded-sm text-[11px] flex items-center gap-1 cursor-pointer"
+            >
+              <ArrowDown className="w-3 h-3" /> Move Down
+            </button>
           </div>
 
           <div className="flex items-center gap-1.5 flex-1 min-w-[180px]">

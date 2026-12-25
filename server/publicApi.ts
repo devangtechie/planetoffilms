@@ -27,6 +27,60 @@ const SUPPORTED_TRANSLATE_LANGS = new Set(["fr", "es", "de", "hi", "ja", "ar", "
 const translationCache = new Map<string, string>();
 const MAX_TRANSLATION_CACHE = 15000;
 
+async function fetchWithTimeout(url: string, timeoutMs = 6000): Promise<Response | null> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      signal: controller.signal,
+      headers: { "User-Agent": "Mozilla/5.0" },
+    });
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+async function tryGoogleTranslate(clean: string, targetLang: string, client: "gtx" | "dict-chrome-ex"): Promise<string | null> {
+  const url = `https://translate.googleapis.com/translate_a/single?client=${client}&sl=en&tl=${encodeURIComponent(
+    targetLang
+  )}&dt=t&q=${encodeURIComponent(clean)}`;
+  const resp = await fetchWithTimeout(url, 6000);
+  if (!resp || !resp.ok) return null;
+  try {
+    const data = await resp.json();
+    const segments = Array.isArray(data?.[0]) ? data[0] : [];
+    const translated = segments
+      .map((seg: unknown) => (Array.isArray(seg) ? String(seg[0] || "") : ""))
+      .join("")
+      .trim();
+    if (!translated || translated.toLowerCase() === clean.toLowerCase()) return null;
+    return translated;
+  } catch {
+    return null;
+  }
+}
+
+async function tryMyMemoryTranslate(clean: string, targetLang: string): Promise<string | null> {
+  if (clean.length > 500) return null;
+  const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean)}&langpair=en|${encodeURIComponent(
+    targetLang
+  )}`;
+  const resp = await fetchWithTimeout(url, 6000);
+  if (!resp || !resp.ok) return null;
+  try {
+    const data = await resp.json();
+    const translated = typeof data?.responseData?.translatedText === "string"
+      ? data.responseData.translatedText.trim()
+      : "";
+    if (!translated || translated.toLowerCase() === clean.toLowerCase()) return null;
+    return translated;
+  } catch {
+    return null;
+  }
+}
+
 async function translateSingleText(text: string, targetLang: string): Promise<string> {
   const clean = text.trim();
   if (!clean || clean.length > 2000) return text;
@@ -34,38 +88,24 @@ async function translateSingleText(text: string, targetLang: string): Promise<st
   const cached = translationCache.get(cacheKey);
   if (cached !== undefined) return cached;
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 3500);
-  try {
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${encodeURIComponent(
-      targetLang
-    )}&dt=t&q=${encodeURIComponent(clean)}`;
-    const resp = await fetch(url, {
-      signal: controller.signal,
-      headers: { "User-Agent": "Mozilla/5.0" },
-    });
-    if (!resp.ok) return text;
-    const data = await resp.json();
-    const segments = Array.isArray(data?.[0]) ? data[0] : [];
-    const translated = segments.map((seg: unknown) => (Array.isArray(seg) ? String(seg[0] || "") : "")).join("").trim();
-    if (!translated) return text;
+  const translated =
+    (await tryGoogleTranslate(clean, targetLang, "gtx")) ||
+    (await tryGoogleTranslate(clean, targetLang, "dict-chrome-ex")) ||
+    (await tryMyMemoryTranslate(clean, targetLang));
 
-    // Preserve original leading/trailing whitespace so inline DOM spacing stays intact
-    const leadingMatch = text.match(/^\s*/)?.[0] || "";
-    const trailingMatch = text.match(/\s*$/)?.[0] || "";
-    const finalText = `${leadingMatch}${translated}${trailingMatch}`;
+  if (!translated) return text;
 
-    if (translationCache.size >= MAX_TRANSLATION_CACHE) {
-      const firstKey = translationCache.keys().next().value;
-      if (firstKey) translationCache.delete(firstKey);
-    }
-    translationCache.set(cacheKey, finalText);
-    return finalText;
-  } catch {
-    return text;
-  } finally {
-    clearTimeout(timeoutId);
+  // Preserve original leading/trailing whitespace so inline DOM spacing stays intact
+  const leadingMatch = text.match(/^\s*/)?.[0] || "";
+  const trailingMatch = text.match(/\s*$/)?.[0] || "";
+  const finalText = `${leadingMatch}${translated}${trailingMatch}`;
+
+  if (translationCache.size >= MAX_TRANSLATION_CACHE) {
+    const firstKey = translationCache.keys().next().value;
+    if (firstKey) translationCache.delete(firstKey);
   }
+  translationCache.set(cacheKey, finalText);
+  return finalText;
 }
 
 async function translateBatch(texts: string[], targetLang: string): Promise<string[]> {
@@ -133,13 +173,27 @@ export function registerPublicApiRoutes(router: Router, db: DatabaseService) {
   router.get("/api/cron/sync", handleCronSync);
   router.post("/api/cron/sync", handleCronSync);
 
+  // ─── UNIFIED SEARCH (HEADLINE-ONLY + AUTHORS + MOVIES + WEB STORIES) ───
+  router.get("/api/search", async (ctx: RequestContext) => {
+    await db.syncRecentFromPostgres();
+    const q = String(ctx.query.q || ctx.query.search || "").trim();
+    const rawMode = String(ctx.query.mode || "headline").toLowerCase();
+    const mode: "headline" | "full" = rawMode === "full" ? "full" : "headline";
+    const limit = ctx.query.limit ? parseInt(ctx.query.limit, 10) : 20;
+
+    const result = db.unifiedSearch(q, mode, limit);
+    ctx.json(result, 200, { "Cache-Control": "no-store, no-cache, must-revalidate" });
+  });
+
   // ─── ARTICLES ─────────────────────────────────────────
 
   // List articles (Paginated, excludes heavy HTML content; public only shows published)
   const handleListArticles = async (ctx: RequestContext) => {
     maybeTriggerAutoSync();
     await db.syncRecentFromPostgres();
-    const { page, limit, category, subcategory, section, tag, authorId, search, isHero, isTrending, isEditorPick, sort } = ctx.query;
+    const { page, limit, category, subcategory, section, tag, authorId, search, mode, searchMode, isHero, isTrending, isEditorPick, sort } = ctx.query;
+    const rawMode = String(mode || searchMode || "headline").toLowerCase();
+    const resolvedSearchMode: "headline" | "full" = rawMode === "full" ? "full" : "headline";
 
     const result = db.getArticles({
       page: page ? parseInt(page, 10) : 1,
@@ -150,6 +204,7 @@ export function registerPublicApiRoutes(router: Router, db: DatabaseService) {
       tag,
       authorId,
       search,
+      searchMode: search ? resolvedSearchMode : undefined,
       isHero: isHero !== undefined ? isHero === "true" : undefined,
       isTrending: isTrending !== undefined ? isTrending === "true" : undefined,
       isEditorPick: isEditorPick !== undefined ? isEditorPick === "true" : undefined,
@@ -199,10 +254,16 @@ export function registerPublicApiRoutes(router: Router, db: DatabaseService) {
     // Increment views safely in memory without blocking
     article.views = (article.views || 0) + 1;
 
-    const author = db.getAuthors().find((a) => a.id === article.authorId) || null;
+    const allAuthors = db.getAuthors();
+    const author = allAuthors.find((a) => a.id === article.authorId) || null;
+    const coAuthors = Array.isArray(article.coAuthorIds)
+      ? article.coAuthorIds
+          .map((coId) => allAuthors.find((a) => a.id === coId))
+          .filter(Boolean)
+      : [];
     const related = await db.getRelatedArticlesAsync(article.slug, 6);
 
-    ctx.json({ ...article, author, related }, 200, { "Cache-Control": "no-store, no-cache, must-revalidate" });
+    ctx.json({ ...article, author, coAuthors, related }, 200, { "Cache-Control": "no-store, no-cache, must-revalidate" });
   });
 
   // ─── MOVIE CALENDAR ───────────────────────────────────

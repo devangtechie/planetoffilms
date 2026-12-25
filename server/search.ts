@@ -19,7 +19,7 @@ const STOP_WORDS = new Set([
   "an", "a", "or", "be", "it", "its", "film", "movie", "cinema", "review", "news", "trailer"
 ]);
 
-function stripHtml(html: string): string {
+export function stripHtml(html: string): string {
   return (html || "")
     .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, " ")
     .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, " ")
@@ -27,6 +27,74 @@ function stripHtml(html: string): string {
     .replace(/&[a-z0-9#]+;/gi, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Scores an article title against a search query for accurate headline-only search.
+ * Returns 0 when there is no match.
+ */
+export function scoreHeadlineMatch(title: string, query: string): number {
+  const cleanTitle = (title || "").toLowerCase().trim();
+  const cleanQuery = (query || "").toLowerCase().trim();
+  if (!cleanTitle || !cleanQuery) return 0;
+
+  if (cleanTitle === cleanQuery) return 100;
+
+  const phraseBoundary = new RegExp(`(^|[^a-z0-9])${escapeRegExp(cleanQuery)}([^a-z0-9]|$)`, "i");
+  if (phraseBoundary.test(cleanTitle)) return 85;
+  if (cleanTitle.includes(cleanQuery)) return 70;
+
+  const tokens = cleanQuery
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((t) => t.length >= 2);
+  if (tokens.length === 0) return 0;
+
+  let matchedTokens = 0;
+  let exactWordHits = 0;
+  for (const tok of tokens) {
+    const exactWord = new RegExp(`(^|[^a-z0-9])${escapeRegExp(tok)}([^a-z0-9]|$)`, "i");
+    const prefixWord = new RegExp(`(^|[^a-z0-9])${escapeRegExp(tok)}`, "i");
+    if (exactWord.test(cleanTitle)) {
+      matchedTokens++;
+      exactWordHits++;
+    } else if (prefixWord.test(cleanTitle)) {
+      matchedTokens++;
+    }
+  }
+
+  if (matchedTokens === tokens.length) {
+    return 40 + exactWordHits * 10;
+  }
+  return 0;
+}
+
+/**
+ * Scores a general text field (name, bio, role, director, cast) for search.
+ */
+export function scoreTextMatch(text: string, query: string): number {
+  const cleanText = stripHtml(text || "").toLowerCase();
+  const cleanQuery = (query || "").toLowerCase().trim();
+  if (!cleanText || !cleanQuery) return 0;
+  if (cleanText === cleanQuery) return 100;
+  const phraseBoundary = new RegExp(`(^|[^a-z0-9])${escapeRegExp(cleanQuery)}([^a-z0-9]|$)`, "i");
+  if (phraseBoundary.test(cleanText)) return 80;
+  if (cleanText.includes(cleanQuery)) return 60;
+
+  const tokens = cleanQuery
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((t) => t.length >= 2);
+  if (tokens.length === 0) return 0;
+  const matched = tokens.every((tok) => {
+    const prefixWord = new RegExp(`(^|[^a-z0-9])${escapeRegExp(tok)}`, "i");
+    return prefixWord.test(cleanText);
+  });
+  return matched ? 35 : 0;
 }
 
 function extractKeywords(text: string): string[] {
