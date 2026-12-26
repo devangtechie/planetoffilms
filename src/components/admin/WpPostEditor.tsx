@@ -727,6 +727,72 @@ export default function WpPostEditor({
                 </div>
               </div>
               <div className="p-4 space-y-2 text-xs text-[#1D2327]">
+                {canFeatureSpotlight && (
+                  <div className="pb-2 mb-2 border-b border-[#E5E7EB] space-y-1.5">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#646970]">
+                      Quick Placement Presets
+                    </div>
+                    <div className="grid grid-cols-1 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCategory("news");
+                          setSubcategory("Top News");
+                          setIsHero(false);
+                          setIsTrending(true);
+                          setIsEditorPick(false);
+                          setSections((prev) => Array.from(new Set([...prev, "home", "news-world"])));
+                        }}
+                        className="text-left px-2.5 py-1.5 rounded-sm border border-[#C3C4C7] bg-[#F6F7F7] hover:border-[#2271B1] hover:bg-[#F0F6FC] text-[11px] font-medium cursor-pointer"
+                      >
+                        News → Home Trending &amp; News Top
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCategory("features");
+                          setSubcategory("Top Feature");
+                          setIsHero(true);
+                          setIsTrending(false);
+                          setIsEditorPick(true);
+                          setSections((prev) => Array.from(new Set([...prev, "home", "features"])));
+                        }}
+                        className="text-left px-2.5 py-1.5 rounded-sm border border-[#C3C4C7] bg-[#F6F7F7] hover:border-[#2271B1] hover:bg-[#F0F6FC] text-[11px] font-medium cursor-pointer"
+                      >
+                        Feature → Home Top + Editor&apos;s Pick
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCategory("features");
+                          setSubcategory("Special Feature");
+                          setIsHero(true);
+                          setIsTrending(false);
+                          setIsEditorPick(false);
+                          setSections((prev) => Array.from(new Set([...prev, "home", "features"])));
+                        }}
+                        className="text-left px-2.5 py-1.5 rounded-sm border border-[#C3C4C7] bg-[#F6F7F7] hover:border-[#2271B1] hover:bg-[#F0F6FC] text-[11px] font-medium cursor-pointer"
+                      >
+                        Editorial → Home Top &amp; Editorial Top
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCategory("features");
+                          setSubcategory("Special Feature");
+                          setIsHero(false);
+                          setIsTrending(false);
+                          setIsEditorPick(true);
+                          setSections((prev) => Array.from(new Set([...prev, "home", "features"])));
+                          setTags((prev) => (prev.some((t) => t.toLowerCase() === "golden-gem") ? prev : [...prev, "golden-gem"]));
+                        }}
+                        className="text-left px-2.5 py-1.5 rounded-sm border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[11px] font-semibold text-amber-900 cursor-pointer"
+                      >
+                        Special Article → Home Golden Gem (Not Top)
+                      </button>
+                    </div>
+                  </div>
+                )}
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"

@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
+import { Author } from "../types";
 import { submitContact } from "../lib/api";
 import { 
   CheckCircle2, AlertCircle, Shield, FileText, Cookie, AlertTriangle, 
@@ -88,11 +89,47 @@ export const TEAM_MEMBERS: TeamMember[] = [
 
 interface StaticPagesProps {
   page: string;
+  authors?: Author[];
   onNavigate?: (page: string) => void;
 }
 
-export default function StaticPages({ page, onNavigate }: StaticPagesProps) {
+export default function StaticPages({ page, authors = [], onNavigate }: StaticPagesProps) {
   const [teamFilter, setTeamFilter] = useState<"all" | "editorial" | "social" | "creative">("all");
+
+  // Always sync Team & Editorial Writers dynamically from live backend Authors
+  const liveTeamMembers = useMemo<TeamMember[]>(() => {
+    if (!Array.isArray(authors) || authors.length === 0) return TEAM_MEMBERS;
+    const defaultsByName = new Map(
+      TEAM_MEMBERS.map((m) => [m.name.trim().toLowerCase(), m])
+    );
+    return authors.map((a) => {
+      const def = defaultsByName.get((a.name || "").trim().toLowerCase());
+      const roleLower = (a.role || "").toLowerCase();
+      const dept: "editorial" | "social" | "creative" = def?.department
+        ? def.department
+        : /social|digital|seo|market/i.test(roleLower)
+        ? "social"
+        : /video|design|graphic|visual|art/i.test(roleLower)
+        ? "creative"
+        : "editorial";
+      const deptLabel =
+        dept === "social"
+          ? "Social & Digital"
+          : dept === "creative"
+          ? "Video & Design"
+          : "Editorial & Content";
+      return {
+        name: a.name,
+        designation: a.role || def?.designation || "Editorial Writer",
+        roleSubtitle: def?.roleSubtitle || a.role || "Film Journalism & Analysis",
+        bio: a.bio || def?.bio || "Contributor at Planet of Films.",
+        photo: a.avatar || def?.photo || "/pof-logo.png",
+        department: dept,
+        departmentLabel: def?.departmentLabel || deptLabel,
+        tags: def?.tags || [a.role || "Editorial", "Cinema"],
+      };
+    });
+  }, [authors]);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -158,8 +195,8 @@ export default function StaticPages({ page, onNavigate }: StaticPagesProps) {
   };
 
   const filteredTeam = teamFilter === "all" 
-    ? TEAM_MEMBERS 
-    : TEAM_MEMBERS.filter(m => m.department === teamFilter);
+    ? liveTeamMembers 
+    : liveTeamMembers.filter(m => m.department === teamFilter);
 
   /* ─────────────────────────────────────────────────────────────
      1. DEDICATED HIGH-END TEAM PAGE (Full Width Cinema Bureau)
@@ -212,10 +249,10 @@ export default function StaticPages({ page, onNavigate }: StaticPagesProps) {
         <div className="flex flex-wrap items-center gap-2 pt-2 border-b border-[#222] pb-4">
           <span className="kicker text-xs uppercase text-[#CCC] font-mono mr-2">Department:</span>
           {[
-            { key: "all", label: "All Members", count: TEAM_MEMBERS.length },
-            { key: "editorial", label: "Editorial & Content", count: TEAM_MEMBERS.filter(m => m.department === "editorial").length },
-            { key: "social", label: "Social & Digital", count: TEAM_MEMBERS.filter(m => m.department === "social").length },
-            { key: "creative", label: "Video & Design", count: TEAM_MEMBERS.filter(m => m.department === "creative").length },
+            { key: "all", label: "All Members", count: liveTeamMembers.length },
+            { key: "editorial", label: "Editorial & Content", count: liveTeamMembers.filter(m => m.department === "editorial").length },
+            { key: "social", label: "Social & Digital", count: liveTeamMembers.filter(m => m.department === "social").length },
+            { key: "creative", label: "Video & Design", count: liveTeamMembers.filter(m => m.department === "creative").length },
           ].map(tab => (
             <button
               key={tab.key}
@@ -486,7 +523,7 @@ export default function StaticPages({ page, onNavigate }: StaticPagesProps) {
                     Editorial &amp; Creative Team
                   </h4>
                   <p className="font-serif text-[#666] text-xs mt-1">
-                    {TEAM_MEMBERS.length} journalists, editors, and visual artists powering the Planet of Films newsroom.
+                    {liveTeamMembers.length} journalists, editors, and visual artists powering the Planet of Films newsroom.
                   </p>
                 </div>
                 <button
@@ -499,7 +536,7 @@ export default function StaticPages({ page, onNavigate }: StaticPagesProps) {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 font-sans">
-                {TEAM_MEMBERS.map((member) => (
+                {liveTeamMembers.map((member) => (
                   <div key={member.name} className="border border-[#DDD9D0] bg-[#FAF9F5] p-4 flex flex-col gap-3">
                     <div className="flex items-center gap-3">
                       <img

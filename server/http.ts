@@ -87,6 +87,17 @@ export async function createPlainServer(options?: { isProd?: boolean }) {
     }
 
     // ─── A. SEO 301 REDIRECTS (Highest Priority) ───────
+    // Canonicalize legacy /movie-analysis hub URL to /review-round-up
+    const normalizedPathNoSlash = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+    if (normalizedPathNoSlash.toLowerCase() === "/movie-analysis") {
+      res.writeHead(301, {
+        Location: `/review-round-up${fullUrl.search}`,
+        "Cache-Control": "public, max-age=31536000",
+      });
+      res.end();
+      return;
+    }
+
     // Before any API, static asset, or SPA fallback, check WordPress legacy paths
     const redirectRule = db.getRedirectBySource(pathname);
     if (redirectRule) {

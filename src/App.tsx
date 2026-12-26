@@ -45,6 +45,7 @@ const LinkInBioView = lazy(() => import("./components/LinkInBioView"));
 
 const PRIMARY_MENU_ITEMS: Array<{ page: string; label: string }> = [
   { page: "home", label: "Home" },
+  { page: "editorial", label: "Editorial" },
   { page: "news", label: "News" },
   { page: "features", label: "Features" },
   { page: "trade", label: "Box Office & Trade" },
@@ -54,7 +55,6 @@ const PRIMARY_MENU_ITEMS: Array<{ page: string; label: string }> = [
   { page: "polls", label: "Polls" },
   { page: "what-to-watch", label: "What to Watch" },
   { page: "web-stories", label: "Web Stories" },
-  { page: "editorial", label: "Editorial" },
   { page: "about", label: "About / Team" },
 ];
 
@@ -1389,7 +1389,11 @@ export default function App() {
 
             {/* 7. STATIC LEGAL & INFO PAGES */}
             {["about-us", "about", "team", "contact-us", "contact", "privacy-policy", "editorial-policy", "terms-of-service", "disclaimer", "cookie-policy"].includes(activePage) && (
-              <StaticPages page={activePage === "about" ? "about-us" : activePage === "contact" ? "contact-us" : activePage} onNavigate={handleNavigate} />
+              <StaticPages
+                page={activePage === "about" ? "about-us" : activePage === "contact" ? "contact-us" : activePage}
+                authors={authors}
+                onNavigate={handleNavigate}
+              />
             )}
 
             {/* 8. MOVIE CALENDAR */}
