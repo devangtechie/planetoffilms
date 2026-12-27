@@ -2,7 +2,7 @@
 // Google Analytics 4-Style Real-Time Website Traffic Auditor & Reports Suite
 // Displays 100% real tracked traffic only (zero fabricated/dummy metrics).
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   BarChart3,
@@ -137,14 +137,84 @@ function formatDuration(sec: number): string {
 }
 
 const CHANNEL_COLORS: Record<string, string> = {
-  Direct: "#1A73E8",
-  "Organic Search": "#1E8E3E",
-  "Organic Social": "#E37400",
-  Referral: "#9334E6",
-  Email: "#D93025",
-  "Paid Campaign": "#12B5CB",
-  Campaign: "#5F6368",
+  Direct: "#2563EB",
+  "Organic Search": "#16A34A",
+  "Organic Social": "#EA580C",
+  Referral: "#7C3AED",
+  Email: "#DC2626",
+  "Paid Campaign": "#0891B2",
+  Campaign: "#4B5563",
 };
+
+function SvgDonutChart({
+  items,
+  centerLabel,
+  centerValue,
+}: {
+  items: Array<{ label: string; value: number; color: string }>;
+  centerLabel: string;
+  centerValue: string;
+}) {
+  const total = Math.max(1, items.reduce((s, x) => s + x.value, 0));
+  const r = 46;
+  const c = 2 * Math.PI * r;
+  let offset = 0;
+  return (
+    <div className="flex flex-col sm:flex-row items-center gap-5">
+      <div className="relative w-32 h-32 flex-shrink-0">
+        <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
+          <circle cx="60" cy="60" r={r} fill="none" stroke="#F1F5F9" strokeWidth="14" />
+          {items
+            .filter((it) => it.value > 0)
+            .map((it) => {
+              const frac = it.value / total;
+              const dash = frac * c;
+              const curOffset = offset;
+              offset += dash;
+              return (
+                <circle
+                  key={it.label}
+                  cx="60"
+                  cy="60"
+                  r={r}
+                  fill="none"
+                  stroke={it.color}
+                  strokeWidth="14"
+                  strokeDasharray={`${dash} ${c - dash}`}
+                  strokeDashoffset={-curOffset}
+                />
+              );
+            })}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+          <span className="text-lg font-bold text-[#111827] leading-none">{centerValue}</span>
+          <span className="text-[10px] text-[#6B7280] mt-0.5">{centerLabel}</span>
+        </div>
+      </div>
+
+      <div className="flex-1 w-full space-y-2 text-xs">
+        {items.length === 0 ? (
+          <p className="text-[#6B7280]">No data recorded yet.</p>
+        ) : (
+          items.map((it) => {
+            const pct = Math.round((it.value / total) * 1000) / 10;
+            return (
+              <div key={it.label} className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-[#1F2937] font-medium truncate">
+                  <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: it.color }} />
+                  {it.label}
+                </span>
+                <span className="font-mono text-[#4B5563] whitespace-nowrap">
+                  <strong className="text-[#111827]">{it.value.toLocaleString()}</strong> ({pct}%)
+                </span>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function WpAnalyticsPanel({
   analytics,
@@ -158,6 +228,22 @@ export default function WpAnalyticsPanel({
   const [pageSearch, setPageSearch] = useState("");
   const [countrySearch, setCountrySearch] = useState("");
   const [auditSearch, setAuditSearch] = useState("");
+  const [autoLive, setAutoLive] = useState(true);
+  const [lastUpdated, setLastUpdated] = useState<string>(() => new Date().toLocaleTimeString());
+
+  useEffect(() => {
+    if (!autoLive) return;
+    const id = window.setInterval(() => {
+      onRefresh();
+      setLastUpdated(new Date().toLocaleTimeString());
+    }, 15000);
+    return () => window.clearInterval(id);
+  }, [autoLive, onRefresh]);
+
+  const handleManualRefresh = () => {
+    onRefresh();
+    setLastUpdated(new Date().toLocaleTimeString());
+  };
 
   const data: AnalyticsSummaryPayload = analytics || {
     rangeDays,
@@ -425,7 +511,25 @@ export default function WpAnalyticsPanel({
 
           <button
             type="button"
-            onClick={onRefresh}
+            onClick={() => setAutoLive((v) => !v)}
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 border cursor-pointer ${
+              autoLive
+                ? "bg-emerald-50 border-emerald-300 text-emerald-700"
+                : "bg-white border-[#DADCE0] text-[#5F6368]"
+            }`}
+            title="Auto-refresh live visitor stats every 15 seconds"
+          >
+            <span className={`w-2 h-2 rounded-full ${autoLive ? "bg-emerald-500 animate-pulse" : "bg-gray-400"}`} />
+            {autoLive ? "LIVE (15s)" : "Auto Off"}
+          </button>
+
+          <span className="text-[10px] font-mono text-[#5F6368] hidden sm:inline">
+            Updated {lastUpdated}
+          </span>
+
+          <button
+            type="button"
+            onClick={handleManualRefresh}
             className="px-3.5 py-1.5 bg-[#1A73E8] hover:bg-[#1765CC] text-white text-xs font-semibold rounded-md inline-flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
@@ -749,40 +853,47 @@ export default function WpAnalyticsPanel({
             </div>
           </div>
 
-          {/* Channels + Top Performing Stories */}
+          {/* Visual Donut Charts: Channel Split + Device Split */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="bg-white border border-[#DADCE0] rounded-md p-5 space-y-3">
-              <h3 className="text-sm font-semibold text-[#202124]">Sessions by Default Channel Group</h3>
-              {channelsEntries.length === 0 ? (
-                <p className="text-xs text-[#5F6368] py-6 text-center">No channel data yet.</p>
-              ) : (
-                <div className="space-y-2.5">
-                  {channelsEntries.map(([ch, cnt]) => {
-                    const pct = Math.round((cnt / totalChannelHits) * 100);
-                    return (
-                      <div key={ch} className="space-y-1">
-                        <div className="flex justify-between text-xs">
-                          <span className="font-medium text-[#202124]">{ch}</span>
-                          <span className="font-mono text-[#5F6368]">
-                            {cnt} ({pct}%)
-                          </span>
-                        </div>
-                        <div className="h-2 bg-[#F1F3F4] rounded-full overflow-hidden">
-                          <div
-                            className="h-full rounded-full"
-                            style={{
-                              width: `${pct}%`,
-                              backgroundColor: CHANNEL_COLORS[ch] || "#5F6368",
-                            }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+            <div className="bg-white border border-[#DADCE0] rounded-md p-5 space-y-4">
+              <div>
+                <h3 className="text-sm font-semibold text-[#202124]">Traffic Channels (Where Visitors Come From)</h3>
+                <p className="text-[11px] text-[#5F6368]">Direct, Google Search, Social Media &amp; Referrals</p>
+              </div>
+              <SvgDonutChart
+                centerValue={totalChannelHits.toLocaleString()}
+                centerLabel="visits"
+                items={channelsEntries.map(([ch, cnt]) => ({
+                  label: ch,
+                  value: cnt,
+                  color: CHANNEL_COLORS[ch] || "#6B7280",
+                }))}
+              />
             </div>
 
+            <div className="bg-white border border-[#DADCE0] rounded-md p-5 space-y-4">
+              <div>
+                <h3 className="text-sm font-semibold text-[#202124]">Device Breakdown (Mobile vs Desktop)</h3>
+                <p className="text-[11px] text-[#5F6368]">Share of visitors by screen type</p>
+              </div>
+              <SvgDonutChart
+                centerValue={(
+                  (data.byDevice?.desktop || 0) +
+                  (data.byDevice?.mobile || 0) +
+                  (data.byDevice?.tablet || 0)
+                ).toLocaleString()}
+                centerLabel="devices"
+                items={[
+                  { label: "Desktop", value: data.byDevice?.desktop || 0, color: "#2563EB" },
+                  { label: "Mobile", value: data.byDevice?.mobile || 0, color: "#16A34A" },
+                  { label: "Tablet", value: data.byDevice?.tablet || 0, color: "#EA580C" },
+                ]}
+              />
+            </div>
+          </div>
+
+          {/* Top Performing Stories */}
+          <div className="grid grid-cols-1 gap-4">
             <div className="bg-white border border-[#DADCE0] rounded-md overflow-hidden text-xs">
               <div className="px-5 py-3 bg-[#F8F9FA] border-b border-[#E8EAED] font-semibold text-sm text-[#202124]">
                 Top Performing Stories (Catalog Views)

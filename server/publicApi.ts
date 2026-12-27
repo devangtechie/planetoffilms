@@ -777,8 +777,75 @@ Policy: ${base}/privacy-policy
     ctx.json(db.getAdSlots(), 200, { "Cache-Control": "public, max-age=60" });
   });
 
+const ipGeoCache = new Map<string, { country: string; countryCode: string; city?: string; ts: number }>();
+const IP_GEO_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_IP_GEO_CACHE = 5000;
+
+function isPrivateIp(rawIp: string): boolean {
+  const ip = rawIp.replace(/^::ffff:/i, "").trim();
+  if (!ip) return true;
+  return /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.|::1$|fc00:|fd00:|fe80:)/i.test(ip);
+}
+
+async function resolveGeoFromIp(rawIp: string): Promise<{ country: string; countryCode: string; city?: string } | null> {
+  const cleanIp = rawIp.replace(/^::ffff:/i, "").trim();
+  if (!cleanIp || isPrivateIp(cleanIp)) return null;
+
+  const cached = ipGeoCache.get(cleanIp);
+  if (cached && Date.now() - cached.ts < IP_GEO_TTL_MS) {
+    return { country: cached.country, countryCode: cached.countryCode, city: cached.city };
+  }
+
+  const fetchJsonQuick = async (url: string) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2500);
+    try {
+      const r = await fetch(url, { signal: ctrl.signal });
+      if (!r.ok) return null;
+      return await r.json();
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  let result: { country: string; countryCode: string; city?: string } | null = null;
+
+  // Provider 1: ipwho.is (free HTTPS, fast, returns country + code + city)
+  const d1 = await fetchJsonQuick(`https://ipwho.is/${encodeURIComponent(cleanIp)}`);
+  if (d1 && d1.success !== false && d1.country_code && /^[A-Z]{2}$/i.test(d1.country_code)) {
+    result = {
+      country: String(d1.country || d1.country_code).slice(0, 60),
+      countryCode: String(d1.country_code).toUpperCase(),
+      city: d1.city ? String(d1.city).slice(0, 80) : undefined,
+    };
+  }
+
+  // Provider 2 fallback: ip-api.com (free)
+  if (!result) {
+    const d2 = await fetchJsonQuick(`http://ip-api.com/json/${encodeURIComponent(cleanIp)}?fields=status,country,countryCode,city`);
+    if (d2 && d2.status === "success" && d2.countryCode && /^[A-Z]{2}$/i.test(d2.countryCode)) {
+      result = {
+        country: String(d2.country || d2.countryCode).slice(0, 60),
+        countryCode: String(d2.countryCode).toUpperCase(),
+        city: d2.city ? String(d2.city).slice(0, 80) : undefined,
+      };
+    }
+  }
+
+  if (result) {
+    if (ipGeoCache.size >= MAX_IP_GEO_CACHE) {
+      const firstKey = ipGeoCache.keys().next().value;
+      if (firstKey) ipGeoCache.delete(firstKey);
+    }
+    ipGeoCache.set(cleanIp, { ...result, ts: Date.now() });
+  }
+  return result;
+}
+
   // Lightweight GA4-Style Pageview, Channel, Tech & Engagement Tracker
-  router.post("/api/analytics/pageview", (ctx: RequestContext) => {
+  router.post("/api/analytics/pageview", async (ctx: RequestContext) => {
     const body = ctx.body || {};
     const pathVal = String(body.path || "/").slice(0, 240);
     const pageVal = String(body.page || "home").slice(0, 64);
@@ -802,6 +869,8 @@ Policy: ${base}/privacy-policy
     const ua = uaRaw.toLowerCase();
 
     const ip =
+      (ctx.req.headers["cf-connecting-ip"] as string)?.trim() ||
+      (ctx.req.headers["x-real-ip"] as string)?.trim() ||
       (ctx.req.headers["x-forwarded-for"] as string)?.split(",")[0].trim() ||
       ctx.req.socket.remoteAddress ||
       "127.0.0.1";
@@ -857,18 +926,8 @@ Policy: ${base}/privacy-policy
 
     const isValidIso = /^[A-Z]{2}$/.test(rawCountryHeader) && rawCountryHeader !== "XX" && rawCountryHeader !== "T1";
     let countryCode = isValidIso ? rawCountryHeader : "LOCAL";
-    let country = "Unknown / Local";
-    if (isValidIso) {
-      try {
-        const displayNames = new Intl.DisplayNames(["en"], { type: "region" });
-        country = displayNames.of(rawCountryHeader) || rawCountryHeader;
-      } catch {
-        country = rawCountryHeader;
-      }
-    } else if (ip && !/^(127\.0\.0\.1|::1|::ffff:127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip)) {
-      countryCode = "UNK";
-      country = "Unknown";
-    }
+    let country = "Local / Direct";
+    let city: string | undefined;
 
     const rawCityHeader = String(
       ctx.req.headers["x-vercel-ip-city"] ||
@@ -876,12 +935,31 @@ Policy: ${base}/privacy-policy
       ctx.req.headers["x-geo-city"] ||
       ""
     ).trim();
-    let city: string | undefined;
     if (rawCityHeader) {
       try {
         city = decodeURIComponent(rawCityHeader).slice(0, 80);
       } catch {
         city = rawCityHeader.slice(0, 80);
+      }
+    }
+
+    if (isValidIso) {
+      try {
+        const displayNames = new Intl.DisplayNames(["en"], { type: "region" });
+        country = displayNames.of(rawCountryHeader) || rawCountryHeader;
+      } catch {
+        country = rawCountryHeader;
+      }
+    } else if (!isPrivateIp(ip)) {
+      // Fallback: real cached IP-to-Country lookup (Hostinger hcdn often omits geo headers)
+      const geo = await resolveGeoFromIp(ip);
+      if (geo) {
+        country = geo.country;
+        countryCode = geo.countryCode;
+        if (!city && geo.city) city = geo.city;
+      } else {
+        countryCode = "UNK";
+        country = "Other Region";
       }
     }
 
