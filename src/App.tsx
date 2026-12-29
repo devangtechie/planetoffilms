@@ -103,6 +103,13 @@ export default function App() {
     return params.get("q") || "";
   });
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
+  const [modalSearchResults, setModalSearchResults] = useState<{
+    articles: Article[];
+    authors: Author[];
+    movies: MovieCalendarEntry[];
+    totalResults: number;
+  } | null>(null);
+  const [isModalSearching, setIsModalSearching] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -558,15 +565,46 @@ export default function App() {
     }
   };
 
-  const globalFilteredArticles = articles.filter((art) => {
-    const q = searchQuery.toLowerCase();
-    return (
-      art.title.toLowerCase().includes(q) ||
-      art.summary.toLowerCase().includes(q) ||
-      (art.tags && art.tags.some((tag) => tag.toLowerCase().includes(q))) ||
-      art.subcategory?.toLowerCase().includes(q)
-    );
-  });
+  // Full-database search for the header / Ctrl+K modal (queries all 2,194+ articles, authors & movies)
+  useEffect(() => {
+    if (!isSearchModalOpen) return;
+    const trimmed = searchQuery.trim();
+    if (trimmed.length < 2) {
+      setModalSearchResults(null);
+      setIsModalSearching(false);
+      return;
+    }
+    let cancelled = false;
+    setIsModalSearching(true);
+    const timer = window.setTimeout(() => {
+      fetch(`/api/search?q=${encodeURIComponent(trimmed)}&mode=headline&limit=10`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (cancelled || !data) return;
+          setModalSearchResults({
+            articles: Array.isArray(data.articles) ? data.articles : [],
+            authors: Array.isArray(data.authors) ? data.authors : [],
+            movies: Array.isArray(data.movies) ? data.movies : [],
+            totalResults: Number(data.totalResults || 0),
+          });
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) setIsModalSearching(false);
+        });
+    }, 200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isSearchModalOpen, searchQuery]);
+
+  const globalFilteredArticles = modalSearchResults
+    ? modalSearchResults.articles
+    : articles.filter((art) => {
+        const q = searchQuery.toLowerCase();
+        return art.title.toLowerCase().includes(q);
+      });
 
   const isLightPage = activePage === "detail" || activePage === "movie-detail";
 
@@ -1670,8 +1708,31 @@ export default function App() {
               {searchQuery.trim().length > 1 && (
                 <div className="py-2">
                   <p className="kicker text-[#888] text-[10px] mb-2 uppercase">
-                    Matching Stories ({globalFilteredArticles.length})
+                    {isModalSearching
+                      ? "Searching full archive..."
+                      : `Matching Stories (${modalSearchResults ? modalSearchResults.totalResults : globalFilteredArticles.length})`}
                   </p>
+                  {modalSearchResults?.authors && modalSearchResults.authors.length > 0 && (
+                    <div className="mb-3 flex flex-wrap gap-2">
+                      {modalSearchResults.authors.slice(0, 4).map((auth) => {
+                        const slug = (auth.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+                        return (
+                          <button
+                            key={auth.id}
+                            type="button"
+                            onClick={() => {
+                              setIsSearchModalOpen(false);
+                              handleNavigate(`author/${slug}`);
+                            }}
+                            className="px-2.5 py-1 bg-[#1A1A1A] border border-[#333] hover:border-accent text-xs text-white rounded flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Users className="w-3 h-3 text-accent" />
+                            <span>{auth.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                   {globalFilteredArticles.slice(0, 5).map((art) => (
                     <div
                       key={art.id}

@@ -38,12 +38,56 @@ export default function SearchView({
   const [inputValue, setInputValue] = useState(initialQuery);
   const [activeQuery, setActiveQuery] = useState(initialQuery);
   const [headlineOnly, setHeadlineOnly] = useState(true); // Default ON per client request #4
+  const [isSearchingDb, setIsSearchingDb] = useState(false);
+  const [dbResults, setDbResults] = useState<{
+    articles: Article[];
+    authors: Author[];
+    movies: MovieCalendarEntry[];
+    webStories: WebStory[];
+  } | null>(null);
 
   // Sync when URL query changes (e.g., browser back/forward or header search submit)
   useEffect(() => {
     setInputValue(initialQuery);
     setActiveQuery(initialQuery);
   }, [initialQuery]);
+
+  // Query the ENTIRE backend database (all 2,194+ articles, 347+ movies, 59+ web stories, all authors)
+  useEffect(() => {
+    const trimmed = activeQuery.trim();
+    if (!trimmed) {
+      setDbResults(null);
+      setIsSearchingDb(false);
+      return;
+    }
+    let cancelled = false;
+    setIsSearchingDb(true);
+    const mode = headlineOnly ? "headline" : "full";
+    fetch(`/api/search?q=${encodeURIComponent(trimmed)}&mode=${mode}&limit=80`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled) return;
+        if (data && Array.isArray(data.articles)) {
+          setDbResults({
+            articles: data.articles,
+            authors: Array.isArray(data.authors) ? data.authors : [],
+            movies: Array.isArray(data.movies) ? data.movies : [],
+            webStories: Array.isArray(data.webStories) ? data.webStories : [],
+          });
+        } else {
+          setDbResults(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setDbResults(null);
+      })
+      .finally(() => {
+        if (!cancelled) setIsSearchingDb(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeQuery, headlineOnly]);
 
   const applySearch = (raw: string) => {
     const trimmed = raw.trim();
@@ -71,6 +115,7 @@ export default function SearchView({
 
   const matchingArticles = useMemo(() => {
     if (!q) return [];
+    if (dbResults) return dbResults.articles;
     return articles.filter((art) => {
       if (headlineOnly) {
         return art.title.toLowerCase().includes(q);
@@ -84,10 +129,11 @@ export default function SearchView({
         (art.category || "").toLowerCase().includes(q)
       );
     });
-  }, [articles, q, headlineOnly]);
+  }, [articles, dbResults, q, headlineOnly]);
 
   const matchingAuthors = useMemo(() => {
     if (!q) return [];
+    if (dbResults) return dbResults.authors;
     return authors.filter((author) => {
       if (headlineOnly) {
         return author.name.toLowerCase().includes(q);
@@ -98,10 +144,11 @@ export default function SearchView({
         (author.bio || "").toLowerCase().includes(q)
       );
     });
-  }, [authors, q, headlineOnly]);
+  }, [authors, dbResults, q, headlineOnly]);
 
   const matchingMovies = useMemo(() => {
     if (!q) return [];
+    if (dbResults) return dbResults.movies;
     return calendar.filter((movie) => {
       if (headlineOnly) {
         return movie.title.toLowerCase().includes(q);
@@ -114,15 +161,16 @@ export default function SearchView({
         (movie.description || "").toLowerCase().includes(q)
       );
     });
-  }, [calendar, q, headlineOnly]);
+  }, [calendar, dbResults, q, headlineOnly]);
 
   const matchingStories = useMemo(() => {
     if (!q) return [];
+    if (dbResults) return dbResults.webStories;
     return webStories.filter((story) =>
       story.title.toLowerCase().includes(q) ||
       (!headlineOnly && (story.slug || "").toLowerCase().includes(q))
     );
-  }, [webStories, q, headlineOnly]);
+  }, [webStories, dbResults, q, headlineOnly]);
 
   const totalResults =
     matchingArticles.length +
@@ -136,7 +184,7 @@ export default function SearchView({
       <div className="bg-[#0E0E0E] border border-[#2A2A2A] p-6 sm:p-8 space-y-5">
         <div>
           <span className="kicker text-accent tracking-[0.22em] text-xs uppercase font-bold block mb-2">
-            Planet of Films Archive
+            Planet of Films Archive{isSearchingDb ? " · Searching Full Database..." : ""}
           </span>
           <h1 className="masthead-title text-3xl sm:text-5xl text-white">
             {activeQuery ? (

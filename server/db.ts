@@ -37,6 +37,7 @@ import {
 } from "../src/types.js";
 import { remoteDb } from "./remoteDb.js";
 import { searchEngine, isPublishedArticle, scoreHeadlineMatch, scoreTextMatch, stripHtml } from "./search.js";
+import { notifySearchEnginesAsync } from "./indexing.js";
 import { generatePostSeo } from "../src/lib/seoGenerator.js";
 import { DEFAULT_HOME_CONFIG, mergeHomeConfig } from "../src/lib/homeConfigDefaults.js";
 import {
@@ -1396,6 +1397,10 @@ export class DatabaseService {
     this.buildIndexes();
     this.refreshSitemapSync(`Web Story ${existing ? "Updated" : "Created"}: ${next.title}`, next.title, next.slug);
     await this.persist();
+    if (next.status === "published" && next.slug) {
+      const base = normalizeBaseUrl(this.data.sitemapState?.baseUrl);
+      notifySearchEnginesAsync([`${base}/web-stories/${next.slug}`, `${base}/web-stories`], base);
+    }
     return next;
   }
 
@@ -1835,6 +1840,14 @@ export class DatabaseService {
       await remoteDb.saveKv("deleted_article_ids", Array.from(this.deletedArticleIds)).catch(() => {});
     }
     searchEngine.syncPost(newArt).catch(() => {});
+    if (isPublishedArticle(newArt)) {
+      const base = normalizeBaseUrl(this.data.sitemapState?.baseUrl);
+      const urlCat = newArt.category === "movie-analysis" ? "review-round-up" : newArt.category;
+      notifySearchEnginesAsync(
+        [`${base}/${urlCat}/${newArt.slug}`, `${base}/sitemap.xml`, `${base}/news-sitemap.xml`],
+        base
+      );
+    }
     return newArt;
   }
 
