@@ -417,19 +417,34 @@ figcaption {
 /* ─── Interlinked Article Body Anchors (Clearly BLUE) ─── */
 .article-content a,
 .article-body a,
+.article-content a,
+.article-content a *,
+.article-body a,
+.article-body a *,
 .prose-article a,
-.prose a {
+.prose-article a *,
+.prose a,
+.prose a *,
+[contenteditable="true"] a,
+[contenteditable="true"] a * {
   color: #1D4ED8 !important;
   text-decoration: underline !important;
+  text-decoration-thickness: 1.5px !important;
   text-underline-offset: 2px !important;
   font-weight: 500 !important;
   transition: color 0.15s ease;
 }
 
 .article-content a:hover,
+.article-content a:hover *,
 .article-body a:hover,
+.article-body a:hover *,
 .prose-article a:hover,
-.prose a:hover {
+.prose-article a:hover *,
+.prose a:hover,
+.prose a:hover *,
+[contenteditable="true"] a:hover,
+[contenteditable="true"] a:hover * {
   color: #1E40AF !important;
 }
 

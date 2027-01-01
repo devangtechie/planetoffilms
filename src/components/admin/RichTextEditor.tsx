@@ -164,9 +164,23 @@ export default function RichTextEditor({
   };
 
   const handleInsertLink = () => {
-    const url = window.prompt("Enter link URL (https://...):", "https://");
-    if (!url || !/^https?:\/\//i.test(url)) return;
+    const raw = window.prompt("Enter link URL (https://... or /path):", "https://");
+    const url = (raw || "").trim();
+    if (!url || (!/^https?:\/\//i.test(url) && !url.startsWith("/") && !url.startsWith("#"))) return;
     exec("createLink", url);
+    if (editorRef.current) {
+      const links = editorRef.current.querySelectorAll("a");
+      links.forEach((a) => {
+        a.style.color = "#1D4ED8";
+        a.style.textDecoration = "underline";
+        a.style.fontWeight = "500";
+        if (/^https?:\/\//i.test(a.getAttribute("href") || "") && !a.getAttribute("target")) {
+          a.setAttribute("target", "_blank");
+          a.setAttribute("rel", "noopener noreferrer");
+        }
+      });
+      emitChange();
+    }
   };
 
   const handleMediaInsertOptions = (opts: InsertMediaOptions) => {
