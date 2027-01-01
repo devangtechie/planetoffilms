@@ -398,6 +398,26 @@ export function mergeHomeConfig(raw?: Partial<HomePageConfig> | null): HomePageC
     },
     calendar: { ...DEFAULT_HOME_CONFIG.calendar, ...(input.calendar || {}) },
     customBanner: { ...DEFAULT_HOME_CONFIG.customBanner, ...(input.customBanner || {}) },
+    editorialPage: {
+      kicker: input.editorialPage?.kicker || "Columns, Opinion Essays & Bureau Voices",
+      title: input.editorialPage?.title || "Editorial",
+      subtitle:
+        input.editorialPage?.subtitle ||
+        "Long-form critical essays, staff perspectives, and writer profiles from the Planet of Films editorial bureau.",
+      sectionHeading: input.editorialPage?.sectionHeading || "Latest Editorial Dispatches",
+      curatedArticleIds: Array.isArray(input.editorialPage?.curatedArticleIds)
+        ? input.editorialPage!.curatedArticleIds
+        : [],
+      showAutoFallback: input.editorialPage?.showAutoFallback !== false,
+    },
+    festivalsPage: {
+      spotlights: Array.isArray(input.festivalsPage?.spotlights)
+        ? input.festivalsPage!.spotlights
+        : [],
+      circuitDispatchArticleIds: Array.isArray(input.festivalsPage?.circuitDispatchArticleIds)
+        ? input.festivalsPage!.circuitDispatchArticleIds
+        : [],
+    },
     resolvedPinnedArticles: Array.isArray(input.resolvedPinnedArticles) ? input.resolvedPinnedArticles : undefined,
     updatedAt: input.updatedAt || DEFAULT_HOME_CONFIG.updatedAt,
   };

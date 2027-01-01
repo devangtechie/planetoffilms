@@ -572,8 +572,32 @@ export interface HomePageConfig {
     theme: 'dark' | 'light' | 'gold';
     position: 'top' | 'middle' | 'bottom';
   };
+  editorialPage?: {
+    kicker: string;
+    title: string;
+    subtitle: string;
+    sectionHeading: string;
+    curatedArticleIds: string[];
+    showAutoFallback: boolean;
+  };
+  festivalsPage?: {
+    spotlights: AwardSpotlightItem[];
+    circuitDispatchArticleIds: string[];
+  };
   resolvedPinnedArticles?: Article[];
   updatedAt?: string;
+}
+
+export interface AwardSpotlightItem {
+  id: string;
+  badge: string;
+  subtitle: string;
+  title: string;
+  summary: string;
+  image: string;
+  authorName?: string;
+  articleSlug?: string;
+  active: boolean;
 }
 
 export interface SitemapPostEntry {

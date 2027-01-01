@@ -5,7 +5,7 @@
 // Festival Calendar, Related Stories Modules, and Archive Functionality.
 
 import React, { useState } from "react";
-import { Article, Author, FestivalAwardEntry } from "../types";
+import { Article, Author, FestivalAwardEntry, HomePageConfig } from "../types";
 import { Award, Trophy, Calendar, Globe, MapPin, ChevronRight, Clock, Star, Filter } from "lucide-react";
 import { matchesWpCategoryFilter } from "../lib/wpCategories";
 
@@ -13,6 +13,7 @@ interface FestivalsAwardsViewProps {
   articles: Article[];
   authors: Author[];
   festivalsAwards?: FestivalAwardEntry[];
+  homeConfig?: HomePageConfig;
   onSelectArticle: (art: Article) => void;
   onNavigate: (page: string) => void;
 }
@@ -43,6 +44,7 @@ export default function FestivalsAwardsView({
   articles,
   authors,
   festivalsAwards,
+  homeConfig,
   onSelectArticle,
   onNavigate,
 }: FestivalsAwardsViewProps) {
@@ -52,43 +54,72 @@ export default function FestivalsAwardsView({
 
   const getAuthorName = (id: string) => authors.find((a) => a.id === id)?.name ?? "Festival Correspondent";
 
-  // Filter pool (supports multi-section checkbox placement)
+  // Filter pool across all articles (always includes WP Festival/Award categories & tags)
   const festivalArticles = articles.filter(
     (a) =>
       a.category === "festivals-awards" ||
       a.sections?.includes("festivals-awards") ||
-      a.subcategory?.toLowerCase().includes("festival") ||
-      a.subcategory?.toLowerCase().includes("award") ||
-      a.subcategory?.toLowerCase().includes("oscar") ||
-      a.subcategory?.toLowerCase().includes("cannes")
+      matchesWpCategoryFilter(a, "Festival and Awards") ||
+      matchesWpCategoryFilter(a, "Special Mention") ||
+      /(festival|award|oscar|academy|bafta|golden globe|cannes|venice|berlinale|tiff|sundance|busan|biff)/i.test(
+        `${a.title} ${a.summary || ""} ${a.subcategory || ""} ${(a.tags || []).join(" ")}`
+      )
   );
 
-  const pool = festivalArticles.length >= 8 ? festivalArticles : articles;
+  const pool = festivalArticles.length > 0 ? festivalArticles : articles;
 
-  // SOW Pillars filtering: Oscars, BAFTA, Golden Globe Awards, Busan, Other
+  // Accurate Pillar & Type filtering (NO silent fallback that hides filter results!)
   const filteredArticles = pool.filter((art) => {
-    const text = `${art.title} ${art.summary} ${art.subcategory || ""}`.toLowerCase();
+    const text = `${art.title} ${art.summary || ""} ${art.subcategory || ""} ${(art.tags || []).join(" ")}`.toLowerCase();
 
-    // Pillar match (includes WP Festival & Special Mention categories)
     if (selectedPillar === "festival-and-awards" && !matchesWpCategoryFilter(art, "Festival and Awards")) return false;
     if (selectedPillar === "special-mention" && !matchesWpCategoryFilter(art, "Special Mention")) return false;
-    if (selectedPillar === "oscars" && !text.includes("oscar") && !text.includes("academy")) return false;
-    if (selectedPillar === "bafta" && !text.includes("bafta") && !text.includes("british")) return false;
-    if (selectedPillar === "golden-globes" && !text.includes("golden globe")) return false;
-    if (selectedPillar === "busan" && !text.includes("busan") && !text.includes("biff") && !text.includes("korea")) return false;
-    if (selectedPillar === "other-festivals" && (text.includes("oscar") || text.includes("bafta") || text.includes("golden globe"))) return false;
+    if (selectedPillar === "oscars" && !/(oscar|academy award)/.test(text)) return false;
+    if (selectedPillar === "bafta" && !/(bafta|british academy)/.test(text)) return false;
+    if (selectedPillar === "golden-globes" && !/(golden globe)/.test(text)) return false;
+    if (selectedPillar === "busan" && !/(busan|biff)/.test(text)) return false;
+    if (
+      selectedPillar === "other-festivals" &&
+      /(oscar|academy award|bafta|golden globe)/.test(text)
+    ) {
+      return false;
+    }
 
-    // Type filter
-    if (selectedType === "festivals" && text.includes("award")) return false;
-    if (selectedType === "awards" && !text.includes("award") && !text.includes("oscar") && !text.includes("bafta")) return false;
+    if (selectedType === "festivals") {
+      const isFest = /(festival|cannes|venice|berlinale|tiff|sundance|busan|biff|locarno|karlovy|rotterdam)/.test(text);
+      if (!isFest) return false;
+    }
+    if (selectedType === "awards") {
+      const isAward = /(award|oscar|academy|bafta|golden globe|nominee|nomination|winner|trophy|emmy|filmfare|national award)/.test(text);
+      if (!isAward) return false;
+    }
 
     return true;
   });
 
-  const displayArticles = filteredArticles.length > 0 ? filteredArticles : pool;
-  const leadHero = displayArticles[0];
-  const spotlightStories = displayArticles.slice(1, 4);
-  const feedStories = displayArticles.slice(4);
+  // Merge Admin-pinned Circuit Dispatches & Reviews at the top (only when showing "All Circuit Stories")
+  const knownById = new Map<string, Article>();
+  for (const a of [...articles, ...(homeConfig?.resolvedPinnedArticles || [])]) {
+    if (a?.id) knownById.set(a.id, a);
+  }
+  const pinnedDispatchIds = homeConfig?.festivalsPage?.circuitDispatchArticleIds || [];
+  const pinnedDispatches = pinnedDispatchIds
+    .map((id) => knownById.get(id))
+    .filter(Boolean) as Article[];
+
+  const activeSpotlights = (homeConfig?.festivalsPage?.spotlights || []).filter((s) => s.active);
+  const customLeadSpotlight = activeSpotlights[0] || null;
+
+  const isFiltered = selectedPillar !== "all" || selectedType !== "all";
+  const leadHero = isFiltered ? filteredArticles[0] : (customLeadSpotlight ? null : filteredArticles[0]);
+
+  const feedStories = (() => {
+    if (isFiltered) return filteredArticles.slice(1);
+    const base = customLeadSpotlight ? filteredArticles : filteredArticles.slice(1);
+    if (pinnedDispatches.length === 0) return base;
+    const pinnedSet = new Set(pinnedDispatches.map((p) => p.id));
+    return [...pinnedDispatches, ...base.filter((a) => !pinnedSet.has(a.id))];
+  })();
 
   const calendarSource: FestivalEvent[] =
     Array.isArray(festivalsAwards) && festivalsAwards.length > 0
@@ -181,8 +212,58 @@ export default function FestivalsAwardsView({
         </div>
       </div>
 
-      {/* ─── 1. LEAD SPOTLIGHT STORY ─── */}
-      {leadHero && (
+      {/* ─── 1. CUSTOM ADMIN AWARD SPOTLIGHT (if configured) OR LEAD ARTICLE ─── */}
+      {!isFiltered && customLeadSpotlight ? (
+        <section
+          onClick={() => {
+            if (customLeadSpotlight.articleSlug) {
+              const found = articles.find((a) => a.slug === customLeadSpotlight.articleSlug);
+              if (found) {
+                onSelectArticle(found);
+                return;
+              }
+              onNavigate(`festivals-awards/${customLeadSpotlight.articleSlug}`);
+            }
+          }}
+          className={`group border border-[#DDD9D0] bg-[#0E0E0E] text-white overflow-hidden card-hover-lift ${
+            customLeadSpotlight.articleSlug ? "cursor-pointer" : ""
+          }`}
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
+            <div className="lg:col-span-7 aspect-[16/10] lg:aspect-auto overflow-hidden relative min-h-[350px] bg-[#141414]">
+              {customLeadSpotlight.image && (
+                <img
+                  src={customLeadSpotlight.image}
+                  alt={customLeadSpotlight.title}
+                  className="w-full h-full object-cover group-hover:scale-105 transition duration-700"
+                />
+              )}
+              <div className="absolute top-4 left-4 bg-accent text-black font-bold kicker px-3 py-1 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                <Trophy className="w-3.5 h-3.5" /> {customLeadSpotlight.badge || "Awards Spotlight"}
+              </div>
+            </div>
+            <div className="lg:col-span-5 p-6 sm:p-8 md:p-10 lg:p-12 flex flex-col justify-center border-t lg:border-t-0 lg:border-l border-[#222]">
+              <span className="kicker text-accent text-xs mb-2 sm:mb-3 block">
+                {customLeadSpotlight.subtitle || "Awards Season Intelligence"}
+              </span>
+              <h2 className="font-display font-bold text-2xl sm:text-3xl md:text-4xl lg:text-5xl leading-tight mb-3 sm:mb-4 group-hover:text-accent transition-colors break-words line-clamp-3">
+                {customLeadSpotlight.title}
+              </h2>
+              <p className="font-serif text-[#AAA] text-sm sm:text-base leading-relaxed line-clamp-3 mb-4 sm:mb-6">
+                {customLeadSpotlight.summary}
+              </p>
+              <div className="pt-4 border-t border-[#222] flex items-center justify-between text-xs kicker text-[#CCC]">
+                <span>{customLeadSpotlight.authorName ? `By ${customLeadSpotlight.authorName}` : "Planet of Films Awards Desk"}</span>
+                {customLeadSpotlight.articleSlug && (
+                  <span className="text-accent font-bold flex items-center gap-1 group-hover:translate-x-1 transition-transform">
+                    Read Dispatch →
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : leadHero ? (
         <section
           onClick={() => onSelectArticle(leadHero)}
           className="group cursor-pointer border border-[#DDD9D0] bg-[#0E0E0E] text-white overflow-hidden card-hover-lift"
@@ -218,6 +299,22 @@ export default function FestivalsAwardsView({
             </div>
           </div>
         </section>
+      ) : (
+        <div className="border border-[#2A2A2A] bg-[#121216] p-8 text-center space-y-3">
+          <p className="font-serif text-[#DDD9D0] text-base">
+            No articles matched this Festival / Award filter.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedPillar("all");
+              setSelectedType("all");
+            }}
+            className="bg-accent text-black kicker text-xs font-bold uppercase px-4 py-2 cursor-pointer"
+          >
+            Show All Circuit Stories
+          </button>
+        </div>
       )}
 
       {/* ─── 2. FESTIVAL CALENDAR COMPONENT (SOW FEATURE) ─── */}

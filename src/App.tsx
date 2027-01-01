@@ -1294,6 +1294,7 @@ export default function App() {
                 articles={articles}
                 authors={authors}
                 festivalsAwards={festivalsAwards}
+                homeConfig={homeConfig}
                 onSelectArticle={handleSelectArticle}
                 onNavigate={handleNavigate}
               />
@@ -1388,6 +1389,7 @@ export default function App() {
               <EditorialView
                 articles={articles}
                 authors={authors}
+                homeConfig={homeConfig}
                 onSelectArticle={handleSelectArticle}
                 onNavigate={handleNavigate}
               />

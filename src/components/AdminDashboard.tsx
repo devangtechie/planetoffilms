@@ -51,6 +51,8 @@ import RichTextEditor from "./admin/RichTextEditor";
 import WpWhatToWatchManager from "./admin/WpWhatToWatchManager";
 import WpPluginsSuite from "./admin/WpPluginsSuite";
 import WpBoxOfficeManager from "./admin/WpBoxOfficeManager";
+import WpEditorialPageManager from "./admin/WpEditorialPageManager";
+import WpFestivalPageCurator from "./admin/WpFestivalPageCurator";
 import WpAnalyticsPanel, { AnalyticsSummaryPayload } from "./admin/WpAnalyticsPanel";
 import WpSocialSharePanel from "./admin/WpSocialSharePanel";
 import WpWebStoryEditor from "./admin/WpWebStoryEditor";
@@ -1411,6 +1413,12 @@ export default function AdminDashboard({
                   <BarChart3 className="w-4 h-4 text-emerald-400" /> Box Office &amp; Studios
                 </button>
                 <button
+                  onClick={() => { setActiveTab("editorial-page"); setMobileMenuOpen(false); }}
+                  className={navItemCls("editorial-page")}
+                >
+                  <FileText className="w-4 h-4 text-amber-400" /> Editorial Page
+                </button>
+                <button
                   onClick={() => { setActiveTab("bulk-calendar"); setMobileMenuOpen(false); }}
                   className={navItemCls("bulk-calendar")}
                 >
@@ -1936,19 +1944,29 @@ export default function AdminDashboard({
 
           {/* TAB: FESTIVALS & AWARDS */}
           {activeTab === "festivals" && isEditorOrAdmin && (
-            <WpFestivalsManager
-              entries={festivals}
-              onSave={async (entry) => {
-                await saveFestivalAward(entry);
-                onRefreshData();
-                await loadAdminData();
-              }}
-              onDelete={async (id) => {
-                await deleteFestivalAward(id);
-                onRefreshData();
-                await loadAdminData();
-              }}
-            />
+            <>
+              <WpFestivalsManager
+                entries={festivals}
+                onSave={async (entry) => {
+                  await saveFestivalAward(entry);
+                  onRefreshData();
+                  await loadAdminData();
+                }}
+                onDelete={async (id) => {
+                  await deleteFestivalAward(id);
+                  onRefreshData();
+                  await loadAdminData();
+                }}
+              />
+              <WpFestivalPageCurator
+                homeConfig={homeConfig}
+                articles={adminPosts.length > 0 ? adminPosts : articles}
+                onSaved={(next) => {
+                  setHomeConfig(next);
+                  onRefreshData();
+                }}
+              />
+            </>
           )}
 
           {/* TAB: GOOGLE & WORDPRESS PLUGINS SUITE (ALL 25 PLUGINS) */}
@@ -2588,6 +2606,18 @@ export default function AdminDashboard({
           {activeTab === "box-office" && isEditorOrAdmin && (
             <WpBoxOfficeManager
               homeConfig={homeConfig}
+              onSaved={(next) => {
+                setHomeConfig(next);
+                onRefreshData();
+              }}
+            />
+          )}
+
+          {/* TAB: EDITORIAL PAGE CURATOR */}
+          {activeTab === "editorial-page" && isEditorOrAdmin && (
+            <WpEditorialPageManager
+              homeConfig={homeConfig}
+              articles={adminPosts.length > 0 ? adminPosts : articles}
               onSaved={(next) => {
                 setHomeConfig(next);
                 onRefreshData();

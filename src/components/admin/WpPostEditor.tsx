@@ -684,6 +684,54 @@ export default function WpPostEditor({
 
           {/* 2. CLEAR 3-STEP PLACEMENT: Step 1 (Primary Page/Category) + Step 2 (Home) + Step 3 (Auto-Distribution) */}
           <div className="space-y-2.5">
+            {/* Simple Live Summary: Where Will This Post Show? */}
+            <div className="bg-[#EEF5FC] border border-[#2271B1] px-3.5 py-3 rounded-sm space-y-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-wide text-[#135E96]">
+                Where will this post show?
+              </div>
+              <div className="flex flex-wrap gap-1.5 text-[11px]">
+                <span className="px-2 py-0.5 rounded-full bg-white border border-[#B6C7D8] font-semibold text-[#1D2327]">
+                  Main Page:{" "}
+                  {category === "news"
+                    ? "News"
+                    : category === "features"
+                    ? "Features"
+                    : category === "trade"
+                    ? "Box Office & Trade"
+                    : category === "movie-analysis"
+                    ? "Review Round Up"
+                    : category === "festivals-awards"
+                    ? "Festivals & Awards"
+                    : category}
+                </span>
+                {sections.includes("home") && (
+                  <span className="px-2 py-0.5 rounded-full bg-[#2271B1] text-white font-semibold">
+                    Home Page
+                  </span>
+                )}
+                {isHero && (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-500 text-black font-semibold">
+                    Top Hero Slider
+                  </span>
+                )}
+                {isTrending && (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white font-semibold">
+                    Trending Now
+                  </span>
+                )}
+                {isEditorPick && (
+                  <span className="px-2 py-0.5 rounded-full bg-purple-700 text-white font-semibold">
+                    Editor&apos;s Pick
+                  </span>
+                )}
+                {tags.some((t) => t.toLowerCase() === "golden-gem") && (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 font-semibold">
+                    Golden Gem
+                  </span>
+                )}
+              </div>
+            </div>
+
             <div className="bg-[#F0F6FC] border border-[#2271B1]/30 border-l-4 border-l-[#2271B1] px-3.5 py-2 rounded-sm">
               <div className="text-[11px] font-bold uppercase tracking-wide text-[#2271B1]">
                 Step 1 — Primary Page / Category
