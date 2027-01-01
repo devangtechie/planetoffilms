@@ -683,11 +683,7 @@ export default function HomeView({
               {activeHeroIndex === 0 && cfg.hero.customTitle ? cfg.hero.customTitle : currentHero.title}
             </h1>
 
-            <p className="font-serif text-white/90 text-xs sm:text-sm md:text-base lg:text-lg leading-relaxed max-w-3xl mb-3 sm:mb-5 line-clamp-2 drop-shadow">
-              {activeHeroIndex === 0 && cfg.hero.customSummary ? cfg.hero.customSummary : currentHero.summary}
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs">
+            <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs mt-3 sm:mt-4">
               <span className="font-sans font-bold uppercase tracking-widest text-white border-b-2 border-accent pb-0.5 hover:text-accent transition">
                 {cfg.hero.readMoreLabel || "Read Top Story"} →
               </span>
