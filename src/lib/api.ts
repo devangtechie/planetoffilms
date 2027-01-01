@@ -1771,5 +1771,181 @@ export async function fetchAdminSitemapPreview(
   }
 }
 
+// ─── Google Analytics 4 Data API & Search Console API Helpers ───────────────
+
+export interface GoogleIntegrationStatus {
+  connected: boolean;
+  source: "env" | "database" | "none";
+  clientEmail: string;
+  projectId: string;
+  ga4PropertyId: string;
+  gscSiteUrl: string;
+  updatedAt: string;
+  updatedBy: string;
+  hasEnvJson: boolean;
+}
+
+export interface IndexingLogEntry {
+  id: string;
+  url: string;
+  action: "URL_UPDATED" | "URL_DELETED";
+  googleStatus: string;
+  googleOk: boolean;
+  indexNowOk: boolean;
+  requestedBy: string;
+  timestamp: string;
+  error?: string;
+}
+
+export async function fetchGoogleIntegrationStatus(): Promise<{
+  status: GoogleIntegrationStatus;
+  logs: IndexingLogEntry[];
+} | null> {
+  try {
+    const res = await fetch(`${API_BASE}/admin/google/status`, {
+      credentials: "include",
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function saveGoogleIntegrationConfig(payload: {
+  ga4PropertyId: string;
+  gscSiteUrl: string;
+  serviceAccountJson?: string;
+}): Promise<{ ok: boolean; status?: GoogleIntegrationStatus; error?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/admin/google/config`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": getCsrfToken(),
+      },
+      credentials: "include",
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, error: json.error || "Failed to save config." };
+    return json;
+  } catch {
+    return { ok: false, error: "Network error while saving configuration." };
+  }
+}
+
+export async function disconnectGoogleIntegration(): Promise<{
+  ok: boolean;
+  status?: GoogleIntegrationStatus;
+} | null> {
+  try {
+    const res = await fetch(`${API_BASE}/admin/google/config`, {
+      method: "DELETE",
+      headers: { "X-CSRF-Token": getCsrfToken() },
+      credentials: "include",
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchGa4LiveReport(days = 14): Promise<any | null> {
+  try {
+    const res = await fetch(`${API_BASE}/admin/google/ga4?days=${days}`, {
+      credentials: "include",
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchGscPerformance(days = 28): Promise<any | null> {
+  try {
+    const res = await fetch(`${API_BASE}/admin/google/gsc/performance?days=${days}`, {
+      credentials: "include",
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchGscSitemaps(): Promise<any | null> {
+  try {
+    const res = await fetch(`${API_BASE}/admin/google/gsc/sitemaps`, {
+      credentials: "include",
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function submitGscSitemap(feedpath: string): Promise<any> {
+  try {
+    const res = await fetch(`${API_BASE}/admin/google/gsc/sitemaps/submit`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": getCsrfToken(),
+      },
+      credentials: "include",
+      body: JSON.stringify({ feedpath }),
+    });
+    return await res.json().catch(() => ({ ok: false, error: "Request failed" }));
+  } catch {
+    return { ok: false, error: "Network error" };
+  }
+}
+
+export async function inspectGscUrl(url: string): Promise<any> {
+  try {
+    const res = await fetch(`${API_BASE}/admin/google/gsc/inspect`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": getCsrfToken(),
+      },
+      credentials: "include",
+      body: JSON.stringify({ url }),
+    });
+    return await res.json().catch(() => ({ ok: false, error: "Request failed" }));
+  } catch {
+    return { ok: false, error: "Network error" };
+  }
+}
+
+export async function submitUrlsForIndexing(
+  urls: string[],
+  action: "URL_UPDATED" | "URL_DELETED" = "URL_UPDATED"
+): Promise<{ ok: boolean; results?: IndexingLogEntry[]; logs?: IndexingLogEntry[]; error?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/admin/google/indexing/submit`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": getCsrfToken(),
+      },
+      credentials: "include",
+      body: JSON.stringify({ urls, action }),
+    });
+    return await res.json().catch(() => ({ ok: false, error: "Request failed" }));
+  } catch {
+    return { ok: false, error: "Network error" };
+  }
+}
+
+
 
 

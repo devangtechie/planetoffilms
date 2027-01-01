@@ -88,7 +88,24 @@ export default function WpPostEditor({
       : ["home", "news-hollywood"]
   );
 
-  const [tags, setTags] = useState<string[]>(editingPost?.tags || []);
+  const normalizeTagList = (rawList: string[]) => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const entry of rawList) {
+      for (const part of String(entry || "").split(/[,;\n]+/)) {
+        const cleaned = part.trim().replace(/^#/, "");
+        if (!cleaned) continue;
+        const key = cleaned.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          out.push(cleaned);
+        }
+      }
+    }
+    return out;
+  };
+
+  const [tags, setTags] = useState<string[]>(normalizeTagList(editingPost?.tags || []));
   const [tagInput, setTagInput] = useState("");
   const [tagSuggestions, setTagSuggestions] = useState<Array<{ tag: string; count: number }>>([]);
   const [showTagDropdown, setShowTagDropdown] = useState(false);
@@ -201,7 +218,7 @@ export default function WpPostEditor({
 
   const addTagsFromRaw = (raw: string) => {
     const parts = raw
-      .split(/[,\n]+/)
+      .split(/[,;\n]+/)
       .map((part) => part.trim().replace(/^#/, ""))
       .filter(Boolean);
     if (parts.length === 0) {
@@ -209,18 +226,7 @@ export default function WpPostEditor({
       setShowTagDropdown(false);
       return;
     }
-    setTags((prev) => {
-      const seen = new Set(prev.map((t) => t.toLowerCase()));
-      const next = [...prev];
-      for (const item of parts) {
-        const key = item.toLowerCase();
-        if (!seen.has(key)) {
-          seen.add(key);
-          next.push(item);
-        }
-      }
-      return next;
-    });
+    setTags((prev) => normalizeTagList([...prev, ...parts]));
     setTagInput("");
     setShowTagDropdown(false);
   };
@@ -278,6 +284,13 @@ export default function WpPostEditor({
       const domEl = typeof document !== "undefined" ? document.getElementById("pof-richtext-visual-surface") : null;
       const domHtml = domEl?.innerHTML ?? "";
       const finalContent = domEl && domHtml.trim() ? domHtml : content;
+      const finalTags = tagInput.trim()
+        ? normalizeTagList([...tags, tagInput])
+        : normalizeTagList(tags);
+      if (tagInput.trim()) {
+        setTags(finalTags);
+        setTagInput("");
+      }
       await onSave({
         ...(editingPost ? { id: editingPost.id } : {}),
         title: title.trim(),
@@ -299,7 +312,7 @@ export default function WpPostEditor({
           targetStatus === "scheduled" && scheduledAt
             ? new Date(scheduledAt).toISOString()
             : editingPost?.publishDate || new Date().toISOString(),
-        tags,
+        tags: finalTags,
         image: image.trim() || "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=800",
         imageAlt: imageAlt.trim(),
         ogImage: ogImage.trim() || image.trim(),
@@ -914,19 +927,22 @@ export default function WpPostEditor({
                   value={tagInput}
                   onChange={(e) => setTagInput(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === ",") {
+                    if (e.key === "Enter") {
                       e.preventDefault();
                       addTagsFromRaw(tagInput);
                     }
                   }}
+                  onBlur={() => {
+                    if (tagInput.trim()) addTagsFromRaw(tagInput);
+                  }}
                   onPaste={(e) => {
                     const pasted = e.clipboardData.getData("text");
-                    if (pasted && (pasted.includes(",") || pasted.includes("\n"))) {
+                    if (pasted && (pasted.includes(",") || pasted.includes(";") || pasted.includes("\n"))) {
                       e.preventDefault();
                       addTagsFromRaw(`${tagInput ? `${tagInput},` : ""}${pasted}`);
                     }
                   }}
-                  placeholder="e.g. bollywood, srk, king, box office"
+                  placeholder="bollywood, srk, king, box office"
                   className="flex-1 border border-[#8C8F94] px-2.5 py-1.5 text-xs text-[#1D2327] rounded-sm focus:outline-none focus:border-[#2271B1]"
                 />
                 <button
@@ -937,6 +953,9 @@ export default function WpPostEditor({
                   Add
                 </button>
               </div>
+              <p className="text-[10px] text-[#646970]">
+                Separate tags with commas (e.g. <strong>bollywood, srk, king</strong>). Auto-splits on Enter, Add, blur, or Save.
+              </p>
 
               {showTagDropdown && tagSuggestions.length > 0 && (
                 <div className="border border-[#C3C4C7] bg-white shadow-md rounded-sm max-h-40 overflow-y-auto divide-y divide-[#F0F0F1]">

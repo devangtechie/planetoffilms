@@ -22,6 +22,7 @@ import {
   Users,
 } from "lucide-react";
 import { formatDateTime } from "../../lib/formatters";
+import { fetchGa4LiveReport } from "../../lib/api";
 
 export interface AnalyticsSeriesPoint {
   date: string;
@@ -118,6 +119,7 @@ interface WpAnalyticsPanelProps {
   rangeDays?: number;
   onChangeRange?: (days: number) => void;
   onRefresh: () => void;
+  onOpenGoogleSetup?: () => void;
 }
 
 type GaTab = "overview" | "realtime" | "acquisition" | "countries" | "pages" | "tech" | "audit";
@@ -221,7 +223,11 @@ export default function WpAnalyticsPanel({
   rangeDays = 14,
   onChangeRange,
   onRefresh,
+  onOpenGoogleSetup,
 }: WpAnalyticsPanelProps) {
+  const [dataSource, setDataSource] = useState<"tracker" | "ga4">("tracker");
+  const [ga4Report, setGa4Report] = useState<any | null>(null);
+  const [ga4Loading, setGa4Loading] = useState(false);
   const [activeTab, setActiveTab] = useState<GaTab>("overview");
   const [metric, setMetric] = useState<MetricKey>("pageviews");
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
@@ -230,6 +236,22 @@ export default function WpAnalyticsPanel({
   const [auditSearch, setAuditSearch] = useState("");
   const [autoLive, setAutoLive] = useState(true);
   const [lastUpdated, setLastUpdated] = useState<string>(() => new Date().toLocaleTimeString());
+
+  useEffect(() => {
+    if (dataSource !== "ga4") return;
+    let active = true;
+    setGa4Loading(true);
+    fetchGa4LiveReport(rangeDays)
+      .then((res) => {
+        if (active) setGa4Report(res);
+      })
+      .finally(() => {
+        if (active) setGa4Loading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [dataSource, rangeDays]);
 
   useEffect(() => {
     if (!autoLive) return;
@@ -482,6 +504,32 @@ export default function WpAnalyticsPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Source Toggle: Built-in Tracker vs Live Google Analytics 4 API */}
+          <div className="inline-flex bg-[#F1F3F4] rounded-md p-0.5 border border-[#DADCE0]">
+            <button
+              type="button"
+              onClick={() => setDataSource("tracker")}
+              className={`px-2.5 py-1 text-[11px] font-semibold rounded-sm cursor-pointer transition-colors ${
+                dataSource === "tracker"
+                  ? "bg-white text-[#1A73E8] shadow-xs"
+                  : "text-[#5F6368] hover:text-[#202124]"
+              }`}
+            >
+              Site Tracker
+            </button>
+            <button
+              type="button"
+              onClick={() => setDataSource("ga4")}
+              className={`px-2.5 py-1 text-[11px] font-semibold rounded-sm cursor-pointer transition-colors ${
+                dataSource === "ga4"
+                  ? "bg-white text-[#1E8E3E] shadow-xs"
+                  : "text-[#5F6368] hover:text-[#202124]"
+              }`}
+            >
+              Live GA4 API
+            </button>
+          </div>
+
           {/* Date Range Pills */}
           <div className="inline-flex bg-[#F1F3F4] rounded-md p-0.5 border border-[#DADCE0]">
             {rangeButtons.map((r) => (
@@ -537,7 +585,139 @@ export default function WpAnalyticsPanel({
         </div>
       </div>
 
+      {/* LIVE GOOGLE ANALYTICS 4 DATA API VIEW */}
+      {dataSource === "ga4" && (
+        <div className="space-y-4">
+          {ga4Loading ? (
+            <div className="bg-white border border-[#DADCE0] rounded-md p-10 text-center text-xs text-[#5F6368]">
+              Loading live numbers from Google Analytics 4 Data API...
+            </div>
+          ) : !ga4Report?.connected ? (
+            <div className="bg-amber-50 border border-amber-200 rounded-md p-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-amber-900 space-y-1">
+                <p className="font-semibold text-sm">Connect Google Analytics 4 Data API</p>
+                <p className="text-amber-800">
+                  Add your Google Service Account JSON in <strong>Search Console → Connect Google API</strong> to display the exact same real-time users, sessions, views, channels, countries, and devices from GA4 Property <strong>473440212</strong>.
+                </p>
+              </div>
+              {onOpenGoogleSetup && (
+                <button
+                  type="button"
+                  onClick={onOpenGoogleSetup}
+                  className="px-4 py-2 bg-[#1A73E8] hover:bg-[#1557B0] text-white text-xs font-semibold rounded-md cursor-pointer"
+                >
+                  Open Google Setup
+                </button>
+              )}
+            </div>
+          ) : ga4Report?.error ? (
+            <div className="bg-red-50 border border-red-200 rounded-md p-4 text-xs text-red-900">
+              <strong>GA4 API Error:</strong> {ga4Report.error}
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="bg-white border border-[#DADCE0] rounded-md p-4">
+                  <div className="text-[11px] font-semibold text-[#1E8E3E] uppercase">Active Users (30m Live)</div>
+                  <div className="text-2xl font-bold text-[#202124] mt-1">
+                    {Number(ga4Report.activeVisitors30m || 0).toLocaleString()}
+                  </div>
+                </div>
+                <div className="bg-white border border-[#DADCE0] rounded-md p-4">
+                  <div className="text-[11px] font-semibold text-[#1A73E8] uppercase">Active Users ({rangeDays}D)</div>
+                  <div className="text-2xl font-bold text-[#202124] mt-1">
+                    {Number(ga4Report.totals?.activeUsers || 0).toLocaleString()}
+                  </div>
+                  <div className="text-[10px] text-[#5F6368] mt-0.5">
+                    New: {Number(ga4Report.totals?.newUsers || 0).toLocaleString()}
+                  </div>
+                </div>
+                <div className="bg-white border border-[#DADCE0] rounded-md p-4">
+                  <div className="text-[11px] font-semibold text-[#7C3AED] uppercase">Sessions</div>
+                  <div className="text-2xl font-bold text-[#202124] mt-1">
+                    {Number(ga4Report.totals?.sessions || 0).toLocaleString()}
+                  </div>
+                  <div className="text-[10px] text-[#5F6368] mt-0.5">
+                    Engagement Rate: {ga4Report.totals?.engagementRate ?? 0}%
+                  </div>
+                </div>
+                <div className="bg-white border border-[#DADCE0] rounded-md p-4">
+                  <div className="text-[11px] font-semibold text-[#E37400] uppercase">Views (Pageviews)</div>
+                  <div className="text-2xl font-bold text-[#202124] mt-1">
+                    {Number(ga4Report.totals?.pageviews || 0).toLocaleString()}
+                  </div>
+                  <div className="text-[10px] text-[#5F6368] mt-0.5">
+                    Avg Time: {formatDuration(ga4Report.totals?.avgDurationSec || 0)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="bg-white border border-[#DADCE0] rounded-md overflow-hidden">
+                  <div className="px-4 py-3 border-b border-[#DADCE0] text-xs font-semibold text-[#202124]">
+                    GA4 Top Pages
+                  </div>
+                  <div className="overflow-x-auto max-h-80 overflow-y-auto">
+                    <table className="w-full text-xs">
+                      <thead className="bg-[#F8F9FA] text-[#5F6368]">
+                        <tr>
+                          <th className="text-left px-3 py-2">Page</th>
+                          <th className="text-right px-2 py-2">Views</th>
+                          <th className="text-right px-3 py-2">Users</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#F1F3F4]">
+                        {(ga4Report.topPages || []).map((p: any) => (
+                          <tr key={p.path} className="hover:bg-[#F8F9FA]">
+                            <td className="px-3 py-2 max-w-[260px] truncate" title={p.title || p.path}>
+                              <div className="font-medium text-[#202124] truncate">{p.title || p.path}</div>
+                              <div className="text-[10px] font-mono text-[#5F6368] truncate">{p.path}</div>
+                            </td>
+                            <td className="px-2 py-2 text-right font-mono">{p.pageviews.toLocaleString()}</td>
+                            <td className="px-3 py-2 text-right font-mono">{p.visits.toLocaleString()}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="bg-white border border-[#DADCE0] rounded-md overflow-hidden">
+                  <div className="px-4 py-3 border-b border-[#DADCE0] text-xs font-semibold text-[#202124]">
+                    GA4 Countries &amp; Channels
+                  </div>
+                  <div className="p-4 space-y-4">
+                    <div className="space-y-1.5 text-xs">
+                      <div className="text-[11px] font-semibold text-[#5F6368] uppercase">Top Countries</div>
+                      {(ga4Report.countries || []).slice(0, 8).map((c: any) => (
+                        <div key={c.name} className="flex items-center justify-between gap-2">
+                          <span className="truncate">{c.name}</span>
+                          <span className="font-mono text-[#4B5563]">
+                            <strong className="text-[#111827]">{c.visits.toLocaleString()}</strong> ({c.sharePct}%)
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="border-t border-[#F1F3F4] pt-3 space-y-1.5 text-xs">
+                      <div className="text-[11px] font-semibold text-[#5F6368] uppercase">Traffic Channels</div>
+                      {Object.entries(ga4Report.byChannel || {}).map(([ch, val]: any) => (
+                        <div key={ch} className="flex items-center justify-between gap-2">
+                          <span>{ch}</span>
+                          <strong className="font-mono text-[#111827]">{Number(val).toLocaleString()}</strong>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
       {/* GA4 Sub-Navigation Tabs */}
+      {dataSource === "tracker" && (
+      <>
       <div className="flex flex-wrap gap-1 border-b border-[#DADCE0]">
         {tabs.map(({ id, label, Icon }) => (
           <button
@@ -1368,6 +1548,8 @@ export default function WpAnalyticsPanel({
             </table>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );

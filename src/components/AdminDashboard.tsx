@@ -54,6 +54,7 @@ import WpBoxOfficeManager from "./admin/WpBoxOfficeManager";
 import WpEditorialPageManager from "./admin/WpEditorialPageManager";
 import WpFestivalPageCurator from "./admin/WpFestivalPageCurator";
 import WpAnalyticsPanel, { AnalyticsSummaryPayload } from "./admin/WpAnalyticsPanel";
+import WpSearchConsolePanel from "./admin/WpSearchConsolePanel";
 import WpSocialSharePanel from "./admin/WpSocialSharePanel";
 import WpWebStoryEditor from "./admin/WpWebStoryEditor";
 import WpHomeContentEditor from "./admin/WpHomeContentEditor";
@@ -1508,6 +1509,12 @@ export default function AdminDashboard({
                   className={navItemCls("analytics")}
                 >
                   <BarChart3 className="w-4 h-4 text-[#72AEE6]" /> Website Traffic
+                </button>
+                <button
+                  onClick={() => { setActiveTab("search-console"); setMobileMenuOpen(false); }}
+                  className={navItemCls("search-console")}
+                >
+                  <Globe className="w-4 h-4 text-sky-400" /> Search Console
                 </button>
                 <button
                   onClick={() => { setActiveTab("seo-audit"); setMobileMenuOpen(false); }}
@@ -3334,11 +3341,20 @@ export default function AdminDashboard({
             />
           )}
 
+          {/* TAB: GOOGLE SEARCH CONSOLE & PAGE INDEXING */}
+          {activeTab === "search-console" && isEditorOrAdmin && (
+            <WpSearchConsolePanel
+              articles={postSource}
+              isAdminOnly={isAdminOnly}
+            />
+          )}
+
           {/* TAB: WEBSITE TRAFFIC & DAILY VISITS ANALYTICS */}
           {activeTab === "analytics" && isEditorOrAdmin && (
             <WpAnalyticsPanel
               analytics={analyticsData}
               rangeDays={analyticsDays}
+              onOpenGoogleSetup={() => setActiveTab("search-console")}
               onChangeRange={async (days) => {
                 setAnalyticsDays(days);
                 const latest = await fetchAdminAnalytics(days);

@@ -28,6 +28,18 @@ import { runSync, syncWebStoriesFromWp } from "../sync-wp.mjs";
 import { remoteDb } from "./remoteDb.js";
 import { mysqlDb } from "./mysql.js";
 import { searchEngine } from "./search.js";
+import {
+  getGoogleIntegrationStatus,
+  saveGoogleIntegrationConfig,
+  disconnectGoogleIntegration,
+  getIndexingLogs,
+  fetchGa4LiveReport,
+  fetchGscPerformance,
+  listGscSitemaps,
+  submitGscSitemap,
+  inspectGscUrl,
+  requestUrlIndexing,
+} from "./googleIntegrations.js";
 
 // In-memory or persisted admin credentials
 // Default seeded hash for admin@planetoffilms.com (username: admin) / "admin@123"
@@ -1709,5 +1721,96 @@ export function registerAdminApiRoutes(router: Router, db: DatabaseService) {
     ctx.text(xml, 200, "application/xml; charset=utf-8", {
       "Cache-Control": "no-store, no-cache, must-revalidate",
     });
+  });
+
+  // ─── GOOGLE ANALYTICS 4 DATA API & SEARCH CONSOLE API ───
+
+  router.get("/api/admin/google/status", async (ctx: RequestContext) => {
+    const session = requireRole(ctx, ["admin", "editor"]);
+    if (!session) return;
+    const [status, logs] = await Promise.all([
+      getGoogleIntegrationStatus(),
+      getIndexingLogs(),
+    ]);
+    ctx.json({ status, logs }, 200, { "Cache-Control": "no-store" });
+  });
+
+  router.post("/api/admin/google/config", async (ctx: RequestContext) => {
+    const session = requireRole(ctx, ["admin"]);
+    if (!session) return;
+    const body = ctx.body || {};
+    const result = await saveGoogleIntegrationConfig(
+      {
+        ga4PropertyId: body.ga4PropertyId,
+        gscSiteUrl: body.gscSiteUrl,
+        serviceAccountJson: body.serviceAccountJson,
+      },
+      session.email
+    );
+    if (!result.ok) {
+      ctx.status(400).json({ error: result.error || "Invalid configuration." });
+      return;
+    }
+    ctx.json({ ok: true, status: result.status }, 200, { "Cache-Control": "no-store" });
+  });
+
+  router.delete("/api/admin/google/config", async (ctx: RequestContext) => {
+    const session = requireRole(ctx, ["admin"]);
+    if (!session) return;
+    const status = await disconnectGoogleIntegration(session.email);
+    ctx.json({ ok: true, status }, 200, { "Cache-Control": "no-store" });
+  });
+
+  router.get("/api/admin/google/ga4", async (ctx: RequestContext) => {
+    const session = requireRole(ctx, ["admin", "editor"]);
+    if (!session) return;
+    const days = Number(ctx.query?.days || 14);
+    const report = await fetchGa4LiveReport(days);
+    ctx.json(report, 200, { "Cache-Control": "no-store" });
+  });
+
+  router.get("/api/admin/google/gsc/performance", async (ctx: RequestContext) => {
+    const session = requireRole(ctx, ["admin", "editor"]);
+    if (!session) return;
+    const days = Number(ctx.query?.days || 28);
+    const perf = await fetchGscPerformance(days);
+    ctx.json(perf, 200, { "Cache-Control": "no-store" });
+  });
+
+  router.get("/api/admin/google/gsc/sitemaps", async (ctx: RequestContext) => {
+    const session = requireRole(ctx, ["admin", "editor"]);
+    if (!session) return;
+    const data = await listGscSitemaps();
+    ctx.json(data, 200, { "Cache-Control": "no-store" });
+  });
+
+  router.post("/api/admin/google/gsc/sitemaps/submit", async (ctx: RequestContext) => {
+    const session = requireRole(ctx, ["admin", "editor"]);
+    if (!session) return;
+    const feedpath = String(ctx.body?.feedpath || "").trim();
+    const res = await submitGscSitemap(feedpath);
+    ctx.json(res, res.ok ? 200 : 400, { "Cache-Control": "no-store" });
+  });
+
+  router.post("/api/admin/google/gsc/inspect", async (ctx: RequestContext) => {
+    const session = requireRole(ctx, ["admin", "editor"]);
+    if (!session) return;
+    const url = String(ctx.body?.url || "").trim();
+    const res = await inspectGscUrl(url);
+    ctx.json(res, res.ok ? 200 : 400, { "Cache-Control": "no-store" });
+  });
+
+  router.post("/api/admin/google/indexing/submit", async (ctx: RequestContext) => {
+    const session = requireRole(ctx, ["admin", "editor"]);
+    if (!session) return;
+    const rawUrls = Array.isArray(ctx.body?.urls)
+      ? ctx.body.urls
+      : ctx.body?.url
+      ? [ctx.body.url]
+      : [];
+    const action =
+      ctx.body?.action === "URL_DELETED" ? "URL_DELETED" : "URL_UPDATED";
+    const res = await requestUrlIndexing(rawUrls, action, session.email);
+    ctx.json(res, res.ok ? 200 : 400, { "Cache-Control": "no-store" });
   });
 }

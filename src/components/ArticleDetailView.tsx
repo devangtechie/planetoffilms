@@ -286,9 +286,16 @@ export default function ArticleDetailView({
           {article.tags && article.tags.length > 0 && (
             <div className="flex flex-wrap gap-2 pt-8 mt-10 border-t border-[#DDD9D0]">
               <span className="kicker text-[#888] text-xs self-center mr-2">Tags:</span>
-              {article.tags.map((tag, idx) => (
+              {Array.from(
+                new Set(
+                  article.tags
+                    .flatMap((t) => String(t || "").split(/[,;\n]+/))
+                    .map((t) => t.trim().replace(/^#/, ""))
+                    .filter(Boolean)
+                )
+              ).map((tag, idx) => (
                 <span
-                  key={idx}
+                  key={`${tag}-${idx}`}
                   className="tag-pill text-[#0E0E0E] cursor-pointer hover:border-black"
                 >
                   #{tag}
